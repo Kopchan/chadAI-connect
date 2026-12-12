@@ -1,0 +1,607 @@
+'use strict';
+
+const path = require('node:path');
+const {
+  detectHarnesses,
+} = require('./detect');
+const {
+  fetchModels,
+  DEFAULT_ENDPOINT,
+} = require('./api');
+const {
+  groupModels,
+  toModelMap,
+} = require('./models');
+const {
+  loadOpenCodeConfig,
+  getOpenCodeChadaiModelIds,
+  hasOpenCodeChadai,
+  getOpenCodeChadaiApiKey,
+  mergeOpenCodeConfig,
+  writeOpenCodeConfig,
+} = require('./opencode');
+const {
+  applyDsh,
+  readExistingDshModelIds,
+  getDshApiKey,
+} = require('./dsh');
+const {
+  runProgramSelect,
+  runModelSelect,
+  promptToken,
+  forceLeave,
+} = require('./tui');
+const {
+  style,
+  displayPath,
+  isInteractive,
+  setTerminalTitle,
+} = require('./util');
+const pkg = require('../package.json');
+
+const HELP = `ChadAI Connect ${pkg.version}
+Подключает модели агрегатора ChadAI к OpenCode и DeepSeek Harness.
+
+Использование:
+  npx chadai-connect [опции]
+
+Опции:
+  -t, --token <token>    Токен ChadAI. Если не задан, сначала пробуются токены из конфигов,
+                         затем будет запрошен новый.
+  --programs <list>      Harness через запятую: opencode,dsh (по умолчанию — выбор в TUI)
+  --endpoint <url>       API endpoint (по умолчанию ${DEFAULT_ENDPOINT})
+  --dry-run              Показать план изменений, ничего не записывать
+  --no-backup            Не создавать резервные копии .bak
+  -h, --help             Показать справку
+  -v, --version          Показать версию
+
+Переменные окружения:
+  CHADAI_API_KEY         Токен, если не передан через --token
+  CHAD_TOKEN             Альтернативное имя переменной с токеном
+  DSH_HOME               Каталог DeepSeek Harness (по умолчанию ~/.dsh)
+  OPENCODE_CONFIG        Путь к opencode.json
+
+Управление в TUI:
+  ←/→       переключение колонок (owned_by)
+  ↑/↓       перемещение по моделям
+  space     выбрать/снять модель
+  a         выбрать/снять все модели в колонке
+  o         показать/скрыть старые модели
+  enter     применить
+  q/esc     выход
+`;
+
+function parseArgs(argv) {
+  const result = {
+    token: '',
+    tokenSource: null,
+    programs: null,
+    endpoint: DEFAULT_ENDPOINT,
+    dryRun: false,
+    backup: true,
+    help: false,
+    version: false,
+  };
+
+  if (process.env.CHADAI_API_KEY) {
+    result.token = process.env.CHADAI_API_KEY;
+    result.tokenSource = 'env';
+  } else if (process.env.CHAD_TOKEN) {
+    result.token = process.env.CHAD_TOKEN;
+    result.tokenSource = 'env';
+  }
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '-h' || arg === '--help') {
+      result.help = true;
+    } else if (arg === '-v' || arg === '--version') {
+      result.version = true;
+    } else if (arg === '--dry-run') {
+      result.dryRun = true;
+    } else if (arg === '--no-backup') {
+      result.backup = false;
+    } else if (arg === '-t' || arg === '--token') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) throw new Error(`Для ${arg} требуется значение.`);
+      result.token = value;
+      result.tokenSource = 'cli';
+      i += 1;
+    } else if (arg.startsWith('--token=')) {
+      result.token = arg.slice('--token='.length);
+      result.tokenSource = result.token ? 'cli' : null;
+    } else if (arg.startsWith('-t=')) {
+      result.token = arg.slice(3);
+      result.tokenSource = result.token ? 'cli' : null;
+    } else if (arg === '--programs') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) throw new Error('Для --programs требуется значение.');
+      result.programs = value.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+      i += 1;
+    } else if (arg.startsWith('--programs=')) {
+      result.programs = arg.slice('--programs='.length).split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+    } else if (arg === '--endpoint') {
+      const value = argv[i + 1];
+      if (!value || value.startsWith('-')) throw new Error('Для --endpoint требуется значение.');
+      result.endpoint = value;
+      i += 1;
+    } else if (arg.startsWith('--endpoint=')) {
+      result.endpoint = arg.slice('--endpoint='.length);
+    } else {
+      throw new Error(`Неизвестный аргумент: ${arg}. Используйте --help.`);
+    }
+  }
+
+  return result;
+}
+
+function startSpinner(text) {
+  if (!isInteractive()) {
+    process.stdout.write(`${text}\n`);
+    return { stop() {} };
+  }
+  const frames = ['|', '/', '-', '\\'];
+  let index = 0;
+  const timer = setInterval(() => {
+    process.stdout.write(`\r\x1b[2K${style.cyan(frames[index % frames.length])} ${text}`);
+    index += 1;
+  }, 90);
+  return {
+    stop() {
+      clearInterval(timer);
+      process.stdout.write('\r\x1b[2K');
+    },
+  };
+}
+
+function findExistingSelection(programs) {
+  const existing = new Set();
+  let anyExisting = false;
+
+  for (const program of programs) {
+    if (program.id === 'opencode') {
+      const { config } = loadOpenCodeConfig(program.configPath);
+      if (hasOpenCodeChadai(config)) {
+        anyExisting = true;
+        for (const id of getOpenCodeChadaiModelIds(config)) existing.add(id);
+      }
+    } else if (program.id === 'dsh') {
+      const result = readExistingDshModelIds(program.home, program.profiles);
+      if (result.ids.size > 0) {
+        anyExisting = true;
+        for (const id of result.ids) existing.add(id);
+      }
+    }
+  }
+
+  return { anyExisting, existing };
+}
+
+function collectConfigTokens(programs, allPrograms = []) {
+  const entries = [];
+  const seen = new Set();
+
+  const add = (token, source) => {
+    const value = String(token || '').trim();
+    if (!value || seen.has(value)) return;
+    seen.add(value);
+    entries.push({ token: value, source });
+  };
+
+  const inspect = (program) => {
+    try {
+      if (program.id === 'opencode') {
+        const { config } = loadOpenCodeConfig(program.configPath);
+        add(
+          getOpenCodeChadaiApiKey(config),
+          `OpenCode (${displayPath(program.configPath)})`,
+        );
+      } else if (program.id === 'dsh') {
+        const credentialsPath = program.credentialsPath || path.join(program.home, '.credentials.yaml');
+        add(
+          getDshApiKey(program.home, program.profiles),
+          `DeepSeek Harness (${displayPath(credentialsPath)})`,
+        );
+      }
+    } catch {
+      // The config may be broken; the preflight will report it later. A token
+      // we cannot read simply does not become a candidate.
+    }
+  };
+
+  for (const program of programs) inspect(program);
+  for (const program of allPrograms) {
+    if (!programs.includes(program)) inspect(program);
+  }
+  return entries;
+}
+
+async function resolveToken(args, programs, allPrograms) {
+  const configTokens = collectConfigTokens(programs, allPrograms);
+  const explicit = String(args.token || '').trim();
+  const candidates = [];
+
+  if (explicit && args.tokenSource === 'cli') {
+    candidates.push({ token: explicit, source: 'аргумент --token' });
+  }
+  for (const entry of configTokens) candidates.push(entry);
+  if (explicit && args.tokenSource !== 'cli') {
+    candidates.push({ token: explicit, source: 'переменная окружения' });
+  }
+
+  const seen = new Set();
+  const unique = candidates.filter((candidate) => {
+    if (!candidate.token || seen.has(candidate.token)) return false;
+    seen.add(candidate.token);
+    return true;
+  });
+
+  let rawModels = null;
+  let chosen = null;
+
+  if (unique.length > 0) {
+    const checkingSaved = unique.some((candidate) => candidate.source !== 'аргумент --token');
+    const spinner = startSpinner(
+      checkingSaved
+        ? 'Проверяю сохранённый токен и загружаю модели ChadAI...'
+        : 'Загружаю модели ChadAI...',
+    );
+    try {
+      for (const candidate of unique) {
+        try {
+          rawModels = await fetchModels(candidate.token, { endpoint: args.endpoint });
+          chosen = candidate;
+          break;
+        } catch (error) {
+          if (error.code === 'UNAUTHORIZED') continue;
+          throw error;
+        }
+      }
+    } finally {
+      spinner.stop();
+    }
+  }
+
+  if (chosen) {
+    if (chosen.source !== 'аргумент --token') {
+      console.log(style.dim(`Использую токен из ${chosen.source}.`));
+    }
+    return { token: chosen.token, rawModels };
+  }
+
+  if (unique.length > 0) {
+    console.log(style.yellow('Сохранённый токен не подошёл. Введите новый токен ChadAI.'));
+  }
+
+  for (;;) {
+    const entered = await promptToken();
+    if (entered === null) return { cancelled: true };
+    const token = String(entered).trim();
+    if (!token) continue;
+
+    const spinner = startSpinner('Проверяю токен...');
+    try {
+      rawModels = await fetchModels(token, { endpoint: args.endpoint });
+      return { token, rawModels };
+    } catch (error) {
+      if (error.code === 'UNAUTHORIZED') {
+        console.log(style.red('Токен не подошёл. Попробуйте ещё раз.'));
+        continue;
+      }
+      throw error;
+    } finally {
+      spinner.stop();
+    }
+  }
+}
+
+function buildInitialSelection(groups, programs) {
+  const { anyExisting, existing } = findExistingSelection(programs);
+  const available = new Set();
+  const nonOld = new Set();
+  const all = new Set();
+  for (const group of groups) {
+    for (const model of group.models) {
+      available.add(model.id);
+      all.add(model.id);
+      if (!model.isOld) nonOld.add(model.id);
+    }
+  }
+
+  const missing = anyExisting
+    ? [...existing].filter((id) => !available.has(id))
+    : [];
+
+  if (anyExisting) {
+    const fromConfig = new Set([...existing].filter((id) => available.has(id)));
+    if (fromConfig.size > 0) return { selected: fromConfig, missing };
+  }
+  return { selected: nonOld.size > 0 ? nonOld : all, missing };
+}
+
+function printSummary(results, errors, options) {
+  const { selected, dryRun, missing = [] } = options;
+  const title = errors.length > 0
+    ? (results.length > 0 ? 'Изменения применены частично' : 'Изменения не применены')
+    : dryRun
+      ? 'План изменений (dry-run)'
+      : 'Готово';
+  console.log('');
+  console.log(style.bold(title));
+  console.log(style.dim(`Моделей выбрано: ${selected}`));
+  console.log('');
+
+  for (const result of results) {
+    if (result.kind === 'opencode') {
+      console.log(`${style.green('●')} ${style.bold('OpenCode')} ${style.dim(`(${result.kindVersion})`)}`);
+      console.log(`  конфиг: ${displayPath(result.path)}`);
+      if (result.backupPath) console.log(`  резервная копия: ${displayPath(result.backupPath)}`);
+      if (result.jsonc) {
+        console.log(`  ${style.yellow('!')} JSONC прочитан, но записан как обычный JSON: комментарии не сохраняются.`);
+      }
+      if (dryRun) console.log(style.dim('  изменения не записаны'));
+    } else if (result.kind === 'dsh') {
+      console.log(`${style.green('●')} ${style.bold('DeepSeek Harness')}`);
+      console.log(`  credentials: ${displayPath(result.credentialsPath)}`);
+      for (const patch of result.patches) {
+        console.log(`  patch: ${displayPath(patch.path)}`);
+        if (patch.backupPath) console.log(`    резервная копия: ${displayPath(patch.backupPath)}`);
+      }
+      if (dryRun) console.log(style.dim('  изменения не записаны'));
+    }
+  }
+
+  if (missing.length > 0) {
+    console.log('');
+    console.log(`${style.yellow('!')} ${style.dim('Модели из старого конфига, которых нет в API:')}`);
+    console.log(style.dim(`  ${missing.join(', ')}`));
+  }
+
+  if (errors.length > 0) {
+    console.log('');
+    console.log(style.red(style.bold('Ошибки:')));
+    for (const item of errors) {
+      console.log(`${style.red('●')} ${item.program.name}: ${item.error.message}`);
+    }
+  }
+
+  if (!dryRun && results.length > 0) {
+    console.log('');
+    console.log(style.dim('Дальше:'));
+    if (results.some((result) => result.kind === 'opencode')) {
+      console.log(style.dim('  OpenCode — перезапустите приложение и выберите модель ChadAI в списке.'));
+    }
+    if (results.some((result) => result.kind === 'dsh')) {
+      console.log(style.dim('  DeepSeek Harness — Settings → Models → выберите модель ChadAI.'));
+      console.log(style.dim('  Изменения подхватываются со следующего запроса, перезапуск не нужен.'));
+    }
+  }
+}
+
+function printHelp() {
+  console.log(HELP.trimEnd());
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    printHelp();
+    return;
+  }
+  if (args.version) {
+    console.log(pkg.version);
+    return;
+  }
+
+  setTerminalTitle('ChadAI Connect');
+
+  const detected = detectHarnesses();
+  if (detected.length === 0) {
+    throw new Error(
+      'Не найдены OpenCode или DeepSeek Harness. ' +
+      'Установите один из них или задайте OPENCODE_CONFIG / DSH_HOME.',
+    );
+  }
+
+  let programs = detected;
+  if (args.programs && args.programs.length > 0) {
+    const wanted = new Set(args.programs);
+    programs = detected.filter((program) => wanted.has(program.id));
+    if (programs.length === 0) {
+      throw new Error(
+        `Указанные harness не обнаружены: ${args.programs.join(', ')}. ` +
+        `Доступны: ${detected.map((program) => program.id).join(', ')}.`,
+      );
+    }
+  } else {
+    const selectedIds = await runProgramSelect(detected);
+    if (selectedIds === null) {
+      console.log(style.dim('Отменено.'));
+      return;
+    }
+    programs = detected.filter((program) => selectedIds.includes(program.id));
+  }
+
+  if (programs.length === 0) throw new Error('Не выбрано ни одной программы.');
+
+  const resolved = await resolveToken(args, programs, detected);
+  if (resolved.cancelled) {
+    console.log(style.dim('Отменено.'));
+    return;
+  }
+  const { token, rawModels } = resolved;
+  if (!token || !rawModels) throw new Error('Не удалось получить токен ChadAI.');
+
+  const groups = groupModels(rawModels);
+  if (groups.length === 0) {
+    throw new Error('ChadAI не вернул ни одной chat-модели.');
+  }
+
+  const initialSelection = buildInitialSelection(groups, programs);
+  const selectedIds = await runModelSelect(groups, initialSelection.selected);
+  if (selectedIds === null) {
+    console.log(style.dim('Отменено.'));
+    return;
+  }
+  if (selectedIds.size === 0) throw new Error('Не выбрано ни одной модели.');
+
+  const selectedModels = [...toModelMap(groups, selectedIds).values()];
+  const plans = [];
+  const errors = [];
+
+  // Preflight every target before writing anything, so a broken YAML/JSON
+  // file cannot leave the other harness half-configured.
+  for (const program of programs) {
+    try {
+      if (program.id === 'opencode') {
+        const { config, jsonc } = loadOpenCodeConfig(program.configPath);
+        const merged = mergeOpenCodeConfig(config, {
+          token,
+          models: selectedModels,
+          endpoint: args.endpoint,
+        });
+        plans.push({
+          program,
+          kind: 'opencode',
+          config: merged.config,
+          kindVersion: merged.kind,
+          jsonc,
+        });
+      } else if (program.id === 'dsh') {
+        const dshPlan = applyDsh({
+          home: program.home,
+          profiles: program.profiles,
+          token,
+          models: selectedModels,
+          endpoint: args.endpoint,
+          dryRun: true,
+          backup: args.backup,
+        });
+        plans.push({ program, kind: 'dsh', dshPlan });
+      }
+    } catch (error) {
+      errors.push({ program, error });
+    }
+  }
+
+  if (errors.length > 0) {
+    printSummary([], errors, {
+      selected: selectedModels.length,
+      dryRun: args.dryRun,
+      missing: initialSelection.missing,
+    });
+    process.exitCode = 1;
+    return;
+  }
+
+  const results = [];
+  for (const plan of plans) {
+    if (plan.kind === 'opencode') {
+      if (args.dryRun) {
+        results.push({
+          kind: 'opencode',
+          path: plan.program.configPath,
+          models: selectedModels.length,
+          kindVersion: plan.kindVersion,
+          jsonc: plan.jsonc,
+        });
+      } else {
+        const written = writeOpenCodeConfig(plan.program.configPath, plan.config, {
+          backup: args.backup,
+        });
+        results.push({
+          kind: 'opencode',
+          path: written.path,
+          backupPath: written.backupPath,
+          models: selectedModels.length,
+          kindVersion: plan.kindVersion,
+          jsonc: plan.jsonc,
+        });
+      }
+    } else if (plan.kind === 'dsh') {
+      if (args.dryRun) {
+        results.push({
+          kind: 'dsh',
+          ...plan.dshPlan,
+          models: selectedModels.length,
+        });
+      } else {
+        const result = applyDsh({
+          home: plan.program.home,
+          profiles: plan.program.profiles,
+          token,
+          models: selectedModels,
+          endpoint: args.endpoint,
+          dryRun: false,
+          backup: args.backup,
+        });
+        results.push({
+          kind: 'dsh',
+          ...result,
+          models: selectedModels.length,
+        });
+      }
+    }
+  }
+
+  printSummary(results, errors, {
+    selected: selectedModels.length,
+    dryRun: args.dryRun,
+    missing: initialSelection.missing,
+  });
+}
+
+function handleFatal(error) {
+  forceLeave();
+  console.error('');
+  console.error(`${style.red('Ошибка:')} ${error && error.message ? error.message : String(error)}`);
+  if (process.env.CHADAI_CONNECT_DEBUG && error && error.stack) {
+    console.error(error.stack);
+  }
+  process.exitCode = 1;
+}
+
+async function runCli() {
+  try {
+    await main();
+  } catch (error) {
+    handleFatal(error);
+  }
+  // A resumed stdin and undici keep-alive sockets can otherwise keep the
+  // process alive after the summary has been printed.
+  forceLeave();
+  try {
+    process.stdin.pause();
+  } catch {
+    // stdin may already be closed
+  }
+  process.exitCode = process.exitCode || 0;
+  // Give the terminal one short turn to drain the final summary, then leave.
+  // Without this the process can hang on a resumed stdin, and an immediate
+  // process.exit() can drop the last lines on ConPTY.
+  setTimeout(() => process.exit(process.exitCode || 0), 100);
+}
+
+process.on('SIGINT', () => {
+  forceLeave();
+  process.exit(130);
+});
+process.on('SIGTERM', () => {
+  forceLeave();
+  process.exit(143);
+});
+
+if (require.main === module) {
+  runCli();
+}
+
+module.exports = {
+  main,
+  runCli,
+  parseArgs,
+  printHelp,
+  startSpinner,
+  collectConfigTokens,
+  resolveToken,
+  buildInitialSelection,
+};
