@@ -11,6 +11,18 @@
 `https://chadgpt.ru/api/v1/models`, показывает их колонками по `owned_by` и
 позволяет выбрать нужные модели в терминале.
 
+## Установка
+
+После публикации в npm:
+
+```bash
+npx chadai-connect
+# или
+npm install -g chadai-connect
+```
+
+Репозиторий: <https://github.com/Kopchan/chadai-connect>
+
 ## Быстрый старт
 
 ```bash
@@ -307,6 +319,34 @@ node bin/chadai-connect.js --help
   случае добавьте маршрут `chadai` вручную или уберите `!!js` из файла.
 - Модели, которые были в конфиге, но исчезли из API, не сохраняются: список
   синхронизируется с ответом `/models`.
+
+## Публикация в npm
+
+Пакет называется `chadai-connect`, он unscoped, поэтому публикуется публично.
+
+```bash
+npm login
+npm test
+npm publish
+```
+
+Проверка после публикации:
+
+```bash
+npm view chadai-connect version
+npx chadai-connect --version
+```
+
+Следующая версия:
+
+```bash
+npm version patch   # или minor / major
+git push --follow-tags
+npm publish
+```
+
+`prepublishOnly` запускает тесты перед публикацией, а `files` в
+`package.json` ограничивает содержимое пакета.
 
 ## Лицензия
 

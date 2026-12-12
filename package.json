@@ -3,7 +3,15 @@
   "version": "0.1.0",
   "description": "Connect ChadAI models to OpenCode and DeepSeek Harness",
   "license": "MIT",
-  "author": "",
+  "author": "kopchan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kopchan/chadai-connect.git"
+  },
+  "homepage": "https://github.com/Kopchan/chadai-connect#readme",
+  "bugs": {
+    "url": "https://github.com/Kopchan/chadai-connect/issues"
+  },
   "type": "commonjs",
   "bin": {
     "chadai-connect": "bin/chadai-connect.js"
@@ -19,7 +27,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "start": "node bin/chadai-connect.js"
+    "start": "node bin/chadai-connect.js",
+    "prepublishOnly": "npm test"
   },
   "keywords": [
     "chadai",
