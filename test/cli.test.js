@@ -26,6 +26,22 @@ test('distinguishes an explicit empty token from no token', () => {
     assert.equal(valueEmpty.tokenSource, 'cli');
     assert.equal(valueEmpty.tokenExplicit, true);
 
+    const bareShort = parseArgs(['-t']);
+    assert.equal(bareShort.token, '');
+    assert.equal(bareShort.tokenSource, 'cli');
+    assert.equal(bareShort.tokenExplicit, true);
+
+    const bareLong = parseArgs(['--token']);
+    assert.equal(bareLong.token, '');
+    assert.equal(bareLong.tokenSource, 'cli');
+    assert.equal(bareLong.tokenExplicit, true);
+
+    const bareBeforeFlag = parseArgs(['-t', '--dry-run']);
+    assert.equal(bareBeforeFlag.token, '');
+    assert.equal(bareBeforeFlag.tokenSource, 'cli');
+    assert.equal(bareBeforeFlag.tokenExplicit, true);
+    assert.equal(bareBeforeFlag.dryRun, true);
+
     const noToken = parseArgs([]);
     assert.equal(noToken.token, '');
     assert.equal(noToken.tokenSource, null);

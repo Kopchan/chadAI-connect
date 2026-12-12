@@ -110,15 +110,16 @@ function parseArgs(argv) {
     } else if (arg === '--no-backup') {
       result.backup = false;
     } else if (arg === '-t' || arg === '--token') {
-      const hasNext = i + 1 < argv.length;
-      const value = hasNext ? argv[i + 1] : '';
-      if (!hasNext || (value.startsWith('-') && value !== '')) {
-        throw new Error(`Для ${arg} требуется значение.`);
+      const next = i + 1 < argv.length ? argv[i + 1] : null;
+      if (next !== null && (next === '' || !next.startsWith('-'))) {
+        result.token = next;
+        i += 1;
+      } else {
+        // `-t` without a value still means "ask me", not a parse error.
+        result.token = '';
       }
-      result.token = value;
       result.tokenSource = 'cli';
       result.tokenExplicit = true;
-      i += 1;
     } else if (arg.startsWith('--token=')) {
       result.token = arg.slice('--token='.length);
       result.tokenSource = 'cli';
