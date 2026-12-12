@@ -11,6 +11,8 @@
 `https://chadgpt.ru/api/v1/models`, показывает их колонками по `owned_by` и
 позволяет выбрать нужные модели в терминале.
 
+![ChadAI Connect: выбор моделей по колонкам](assets/chadai-connect.png)
+
 ## Установка
 
 После публикации в npm:
