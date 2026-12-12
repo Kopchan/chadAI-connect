@@ -14,7 +14,7 @@ const COMPANY_ORDER = [
 ];
 
 const COMPANIES = {
-  openai: { name: 'OpenAI', color: '#19C37D' },
+  openai: { name: 'OpenAI GPT', color: '#19C37D' },
   claude: { name: 'Anthropic Claude', color: '#D97757' },
   gemini: { name: 'Google Gemini', color: '#4C8DFF' },
   deepseek: { name: 'DeepSeek', color: '#5B7CFA' },
@@ -23,7 +23,7 @@ const COMPANIES = {
   glm: { name: 'Zhipu GLM', color: '#22A7F0' },
   moonshot: { name: 'Moonshot Kimi', color: '#FF7A59' },
   minimax: { name: 'MiniMax', color: '#FF4D8D' },
-  amazon: { name: 'Amazon', color: '#FFB000' },
+  amazon: { name: 'Amazon Ergo', color: '#FFB000' },
 };
 
 const UNKNOWN_COLORS = ['#A78BFA', '#34D399', '#F472B6', '#FBBF24', '#38BDF8', '#FB7185'];

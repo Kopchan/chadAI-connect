@@ -55,7 +55,7 @@ test('filters non-chat models and groups by owner', () => {
 
   assert.equal(groups.length, 2);
   assert.equal(groups[0].owner, 'openai');
-  assert.equal(groups[0].name, 'OpenAI');
+  assert.equal(groups[0].name, 'OpenAI GPT');
   assert.equal(groups[0].models.length, 2);
   assert.equal(groups[0].models[0].id, 'gpt-6.2-astra');
   assert.equal(groups[0].models[1].id, 'gpt-4.1');
@@ -66,6 +66,11 @@ test('formats unknown owners and gives them a colour', () => {
   const info = companyInfo('some-new-vendor');
   assert.equal(info.name, 'Some New Vendor');
   assert.match(info.color, /^#[0-9A-F]{6}$/);
+});
+
+test('uses the configured company display names', () => {
+  assert.equal(companyInfo('openai').name, 'OpenAI GPT');
+  assert.equal(companyInfo('amazon').name, 'Amazon Ergo');
 });
 
 test('uses per-family effort profiles', () => {
