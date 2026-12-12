@@ -6,11 +6,11 @@
   "author": "kopchan",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Kopchan/chadai-connect.git"
+    "url": "git+https://github.com/Kopchan/chadAI-connect.git"
   },
-  "homepage": "https://github.com/Kopchan/chadai-connect#readme",
+  "homepage": "https://github.com/Kopchan/chadAI-connect#readme",
   "bugs": {
-    "url": "https://github.com/Kopchan/chadai-connect/issues"
+    "url": "https://github.com/Kopchan/chadAI-connect/issues"
   },
   "type": "commonjs",
   "bin": {

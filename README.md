@@ -23,7 +23,7 @@ npx chadai-connect
 npm install -g chadai-connect
 ```
 
-Репозиторий: <https://github.com/Kopchan/chadai-connect>
+Репозиторий: <https://github.com/Kopchan/chadAI-connect>
 
 ## Быстрый старт
 
