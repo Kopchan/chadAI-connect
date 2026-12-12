@@ -345,6 +345,17 @@ git push --follow-tags
 npm publish
 ```
 
+Можно публиковать и через GitHub Actions: добавьте в настройки репозитория
+секрет `NPM_TOKEN` (npm-токен с правом публикации), затем создайте тег:
+
+```bash
+npm version patch
+git push --follow-tags
+```
+
+Workflow `.github/workflows/publish.yml` запустится на тег `v*`, прогонит
+тесты и выполнит `npm publish`.
+
 `prepublishOnly` запускает тесты перед публикацией, а `files` в
 `package.json` ограничивает содержимое пакета.
 
