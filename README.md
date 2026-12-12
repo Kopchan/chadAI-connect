@@ -336,12 +336,19 @@ node bin/chadai-connect.js --help
 ## Публикация в npm
 
 Пакет называется `chadai-connect`, он unscoped, поэтому публикуется публично.
+Публикация настроена через **npm Trusted Publisher (OIDC)** — долгоживущий
+`NPM_TOKEN` не нужен.
+
+Для новой версии:
 
 ```bash
-npm login
-npm test
-npm publish
+npm version patch   # или minor / major
+git push --follow-tags
 ```
+
+Workflow `.github/workflows/publish.yml` запускается на тег `v*`, прогоняет
+тесты и выполняет `npm publish` через OIDC. npm автоматически добавляет
+provenance.
 
 Проверка после публикации:
 
@@ -350,25 +357,24 @@ npm view chadai-connect version
 npx chadai-connect --version
 ```
 
-Следующая версия:
+Ручная публикация тоже возможна:
 
 ```bash
-npm version patch   # или minor / major
-git push --follow-tags
+npm login
+npm test
 npm publish
 ```
 
-Можно публиковать и через GitHub Actions: добавьте в настройки репозитория
-секрет `NPM_TOKEN` (npm-токен с правом публикации), затем создайте тег:
+Если Trusted Publisher ещё не настроен: npmjs.com → пакет `chadai-connect` →
+**Settings → Trusted Publisher** → GitHub Actions:
 
-```bash
-npm version patch
-git push --follow-tags
-```
+- Organization or user: `Kopchan`
+- Repository: `chadAI-connect`
+- Workflow filename: `publish.yml`
+- Environment name: оставить пустым
+- Allowed actions: `Allow npm publish`
 
-Workflow `.github/workflows/publish.yml` запустится на тег `v*`, прогонит
-тесты и выполнит `npm publish`.
-
+Секрет `NPM_TOKEN` после перехода на OIDC не используется, его можно удалить.
 `prepublishOnly` запускает тесты перед публикацией, а `files` в
 `package.json` ограничивает содержимое пакета.
 
