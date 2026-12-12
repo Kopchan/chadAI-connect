@@ -14,7 +14,7 @@ const {
 
 const OPENCODE_SCHEMA = 'https://opencode.ai/config.json';
 const OPENAI_COMPATIBLE_PACKAGE = '@ai-sdk/openai-compatible';
-const INLINE_KEYS = new Set(['cost', 'limit', 'input', 'reasoning', 'effort', 'compatibility']);
+const INLINE_KEYS = new Set(['cost', 'limit', 'input', 'reasoning', 'effort', 'compatibility', 'modalities']);
 
 function inlineJson(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);

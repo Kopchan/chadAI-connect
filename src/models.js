@@ -445,6 +445,10 @@ function buildOpenCodeV1Model(model, existing) {
     },
     tool_call: true,
     attachment: Boolean(model.meta.vision),
+    modalities: {
+      input: model.meta.vision ? ['text', 'image'] : ['text'],
+      output: ['text'],
+    },
   };
   if (model.meta.reasoning) generated.reasoning = true;
   const cost = buildCost(model.raw);

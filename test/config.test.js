@@ -103,6 +103,10 @@ test('merges a v1 OpenCode provider with npm/options fields', () => {
   assert.equal(merged.config.provider.chadai.npm, '@ai-sdk/openai-compatible');
   assert.equal(merged.config.provider.chadai.options.apiKey, 'chad-new');
   assert.equal(merged.config.provider.chadai.models['gpt-6.2-astra'].attachment, true);
+  assert.deepEqual(merged.config.provider.chadai.models['deepseek-v4.1-flash'].modalities, {
+    input: ['text', 'image'],
+    output: ['text'],
+  });
   assert.deepEqual(merged.config.provider.chadai.models['deepseek-v4.1-flash'].cost, {
     input: 16.32,
     output: 65.28,
