@@ -128,7 +128,7 @@ function mergeOpenCodeConfig(config, options) {
     token,
     models,
     endpoint,
-    providerName = 'ChadAI',
+    providerName = 'chadAI',
   } = options;
   const next = JSON.parse(JSON.stringify(config));
   const kind = openCodeKind(next);
@@ -144,7 +144,7 @@ function mergeOpenCodeConfig(config, options) {
     ? {
         ...previous,
         npm: previous.npm || OPENAI_COMPATIBLE_PACKAGE,
-        name: previous.name || providerName,
+        name: providerName,
         options: {
           ...(previous.options || {}),
           baseURL: endpoint,
@@ -154,7 +154,7 @@ function mergeOpenCodeConfig(config, options) {
       }
     : {
         ...previous,
-        name: previous.name || providerName,
+        name: providerName,
         package: previous.package || OPENAI_COMPATIBLE_PACKAGE,
         settings: {
           ...(previous.settings || {}),

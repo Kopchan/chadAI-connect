@@ -3,10 +3,10 @@
 const DEFAULT_ENDPOINT = 'https://chadgpt.ru/api/v1';
 const DEFAULT_TIMEOUT_MS = 60000;
 
-class ChadAIError extends Error {
+class chadAIError extends Error {
   constructor(message, { code = 'CHADAI_ERROR', status = 0, body = '' } = {}) {
     super(message);
-    this.name = 'ChadAIError';
+    this.name = 'chadAIError';
     this.code = code;
     this.status = status;
     this.body = body;
@@ -26,13 +26,13 @@ async function fetchModels(token, options = {}) {
   } = options;
 
   if (typeof fetch !== 'function') {
-    throw new ChadAIError(
+    throw new chadAIError(
       'Node.js 18+ требуется для встроенного fetch. Обновите Node.js.',
       { code: 'NODE_TOO_OLD' },
     );
   }
   if (!token || !String(token).trim()) {
-    throw new ChadAIError('Не задан токен ChadAI.', { code: 'MISSING_TOKEN' });
+    throw new chadAIError('Не задан токен chadAI.', { code: 'MISSING_TOKEN' });
   }
 
   const base = normalizeEndpoint(endpoint);
@@ -53,12 +53,12 @@ async function fetchModels(token, options = {}) {
     });
   } catch (error) {
     if (error && error.name === 'AbortError') {
-      throw new ChadAIError(
+      throw new chadAIError(
         `Превышено время ожидания ответа ${url} (${Math.round(timeoutMs / 1000)} с).`,
         { code: 'TIMEOUT' },
       );
     }
-    throw new ChadAIError(
+    throw new chadAIError(
       `Не удалось подключиться к ${url}: ${error && error.message ? error.message : String(error)}`,
       { code: 'NETWORK' },
     );
@@ -70,13 +70,13 @@ async function fetchModels(token, options = {}) {
   if (!response.ok) {
     const snippet = text.trim().slice(0, 400);
     if (response.status === 401 || response.status === 403) {
-      throw new ChadAIError(
-        `ChadAI отклонил токен (HTTP ${response.status}). Проверьте токен и повторите запуск.`,
+      throw new chadAIError(
+        `chadAI отклонил токен (HTTP ${response.status}). Проверьте токен и повторите запуск.`,
         { code: 'UNAUTHORIZED', status: response.status, body: snippet },
       );
     }
-    throw new ChadAIError(
-      `ChadAI вернул HTTP ${response.status}${snippet ? `: ${snippet}` : ''}`,
+    throw new chadAIError(
+      `chadAI вернул HTTP ${response.status}${snippet ? `: ${snippet}` : ''}`,
       { code: 'HTTP_ERROR', status: response.status, body: snippet },
     );
   }
@@ -85,7 +85,7 @@ async function fetchModels(token, options = {}) {
   try {
     payload = JSON.parse(text);
   } catch {
-    throw new ChadAIError(
+    throw new chadAIError(
       `Ответ ${url} не является JSON: ${text.slice(0, 200)}`,
       { code: 'BAD_JSON', status: response.status, body: text.slice(0, 1000) },
     );
@@ -99,8 +99,8 @@ async function fetchModels(token, options = {}) {
         ? payload.models
         : null;
   if (!Array.isArray(data)) {
-    throw new ChadAIError(
-      'В ответе ChadAI нет массива моделей (ожидался объект с полем data).',
+    throw new chadAIError(
+      'В ответе chadAI нет массива моделей (ожидался объект с полем data).',
       { code: 'BAD_SHAPE', status: response.status, body: text.slice(0, 1000) },
     );
   }
@@ -118,7 +118,7 @@ async function fetchModels(token, options = {}) {
 module.exports = {
   DEFAULT_ENDPOINT,
   DEFAULT_TIMEOUT_MS,
-  ChadAIError,
+  chadAIError,
   normalizeEndpoint,
   fetchModels,
 };

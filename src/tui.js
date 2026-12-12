@@ -115,7 +115,7 @@ function runProgramSelect(programs) {
     const render = () => {
       const width = terminalSize().columns;
       const lines = [
-        `${style.bold('ChadAI Connect')} ${style.dim('· подключение моделей агрегатора')}`,
+        `${style.bold('chadAI Connect')} ${style.dim('· подключение моделей агрегатора')}`,
         '',
         'Выберите harness, чьи конфиги изменить:',
         '',
@@ -333,7 +333,7 @@ function runModelSelect(groups, initialSelected) {
         columnLines(group, colOffset + index, state, colWidth, bodyHeight));
 
       const lines = [
-        `${style.bold('ChadAI Connect')} ${style.dim(`· моделей: ${totalModels} · выбрано: ${selected.size}`)}`,
+        `${style.bold('chadAI Connect')} ${style.dim(`· моделей: ${totalModels} · выбрано: ${selected.size}`)}`,
         `${style.dim('Колонки по owned_by')} ${style.dim(`· колонка ${focus + 1}/${groups.length}`)}`,
         '',
       ];
@@ -483,14 +483,22 @@ function promptToken() {
   }
 
   enterRaw();
-  const prompt = 'Токен ChadAI: ';
+  process.stdout.write('\x1b[?25h');
+  const prompt = 'Токен chadAI: ';
+  const hintText = '[ Enter ] — открыть в браузере';
   let token = '';
 
   return new Promise((resolve) => {
     const render = () => {
       const { columns } = terminalSize();
-      const line = `${prompt}${'*'.repeat(token.length)}`;
+      const hint = token.length === 0 ? style.dim(hintText) : '';
+      const line = `${prompt}${'*'.repeat(token.length)}${hint}`;
       process.stdout.write(`\r\x1b[2K${truncate(line, columns)}`);
+      if (token.length === 0) {
+        const available = Math.max(0, columns - visibleLength(prompt));
+        const back = Math.min(visibleLength(hint), available);
+        if (back > 0) process.stdout.write(`\x1b[${back}D`);
+      }
     };
 
     const cleanup = () => {

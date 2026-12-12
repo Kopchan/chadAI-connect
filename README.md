@@ -1,7 +1,7 @@
-# chadai-connect
+# chadAI Connect
 
 Кроссплатформенная утилита для `npx`, которая подключает модели агрегатора
-[ChadAI](https://chadgpt.ru) к конфигам популярных harness:
+[chadAI](https://chadgpt.ru) к конфигам популярных harness:
 
 - **OpenCode** — глобальный `opencode.json` (поддерживаются схемы V2 `providers` и V1 `provider`);
 - **DeepSeek Harness** (`dsh`) — профили из `$DSH_HOME/profiles/*/cordis.patch.yml`
@@ -11,11 +11,9 @@
 `https://chadgpt.ru/api/v1/models`, показывает их колонками по `owned_by` и
 позволяет выбрать нужные модели в терминале.
 
-![ChadAI Connect: выбор моделей по колонкам](assets/chadai-connect.png)
+![chadAI Connect: выбор моделей по колонкам](assets/chadai-connect.png)
 
 ## Установка
-
-После публикации в npm:
 
 ```bash
 npx chadai-connect
@@ -55,7 +53,7 @@ npx chadai-connect --programs opencode,dsh -t chad-...
 npx chadai-connect --dry-run -t chad-...
 ```
 
-Локальный запуск из репозитория (пока пакет не опубликован):
+Локальный запуск из репозитория:
 
 ```bash
 npm install
@@ -95,7 +93,7 @@ chadai-connect
 
 ## Управление
 
-При запуске вкладка терминала переименовывается в **ChadAI Connect**.
+При запуске вкладка терминала переименовывается в **chadAI Connect**.
 
 Сначала утилита показывает найденные программы (OpenCode и/или DeepSeek
 Harness) и спрашивает, какие конфиги менять. Затем берёт токен из конфигов или
@@ -142,7 +140,7 @@ Harness) и спрашивает, какие конфиги менять. Зат
 {
   "providers": {
     "chadai": {
-      "name": "ChadAI",
+      "name": "chadAI",
       "package": "@ai-sdk/openai-compatible",
       "settings": {
         "baseURL": "https://chadgpt.ru/api/v1",
@@ -167,7 +165,7 @@ Harness) и спрашивает, какие конфиги менять. Зат
 ```
 
 Поля `cost`, `limit`, `reasoning` и `input` пишутся одной строкой, без
-переносов. `cost` берётся из ответа API ChadAI (`input_cost_per_million_tokens`,
+переносов. `cost` берётся из ответа API chadAI (`input_cost_per_million_tokens`,
 `output_cost_per_million_tokens`, `cached_cost_per_million_tokens`) и
 записывается как есть — в рублях за 1 млн токенов.
 
@@ -190,7 +188,7 @@ Harness) и спрашивает, какие конфиги менять. Зат
     providers:
       chadai:
         apiKeyEnv: CHADAI_API_KEY
-        displayName: ChadAI
+        displayName: chadAI
         api: openai-completions
         baseURL: https://chadgpt.ru/api/v1
         compat: {supportsDeveloperRole: false, maxTokensField: max_tokens}
@@ -223,7 +221,7 @@ refs:
 
 ## Fallback-таблица возможностей
 
-API ChadAI отдаёт `id`, `owned_by`, цены и `is_old_model`, но не отдаёт
+API chadAI отдаёт `id`, `owned_by`, цены и `is_old_model`, но не отдаёт
 контекст, лимит вывода, vision и reasoning. Утилита использует консервативные
 эвристики по семействам:
 
@@ -283,7 +281,7 @@ API ChadAI отдаёт `id`, `owned_by`, цены и `is_old_model`, но не 
 ## Флаги
 
 ```
--t, --token <token>    Токен ChadAI. Если не задан, сначала пробуются токены из конфигов,
+-t, --token <token>    Токен chadAI. Если не задан, сначала пробуются токены из конфигов,
                        затем запрос нового. Пустое значение (--token=) отключает
                        сохранённые токены.
 --programs <list>      opencode,dsh — без интерактивного выбора программ
@@ -307,21 +305,6 @@ API ChadAI отдаёт `id`, `owned_by`, цены и `is_old_model`, но не 
 - Утилита не отправляет токен никуда, кроме выбранного `--endpoint`
   (по умолчанию `https://chadgpt.ru/api/v1`).
 
-## Требования и разработка
-
-- Node.js **18+** (нужен встроенный `fetch`).
-- Windows, macOS, Linux. TUI использует ANSI и `readline`; в Windows
-  рекомендуется Windows Terminal.
-- В неинтерактивном терминале (CI, перенаправленный ввод) утилита выбирает
-  все обнаруженные программы и модели по умолчанию; токен тогда нужно передать
-  через `--token` или переменную окружения.
-
-```bash
-npm install
-npm test
-node bin/chadai-connect.js --help
-```
-
 ## Известные ограничения
 
 - Возможности моделей — эвристики, а не данные API (см. таблицу выше).
@@ -333,51 +316,3 @@ node bin/chadai-connect.js --help
 - Модели, которые были в конфиге, но исчезли из API, не сохраняются: список
   синхронизируется с ответом `/models`.
 
-## Публикация в npm
-
-Пакет называется `chadai-connect`, он unscoped, поэтому публикуется публично.
-Публикация настроена через **npm Trusted Publisher (OIDC)** — долгоживущий
-`NPM_TOKEN` не нужен.
-
-Для новой версии:
-
-```bash
-npm version patch   # или minor / major
-git push --follow-tags
-```
-
-Workflow `.github/workflows/publish.yml` запускается на тег `v*`, прогоняет
-тесты и выполняет `npm publish` через OIDC. npm автоматически добавляет
-provenance.
-
-Проверка после публикации:
-
-```bash
-npm view chadai-connect version
-npx chadai-connect --version
-```
-
-Ручная публикация тоже возможна:
-
-```bash
-npm login
-npm test
-npm publish
-```
-
-Если Trusted Publisher ещё не настроен: npmjs.com → пакет `chadai-connect` →
-**Settings → Trusted Publisher** → GitHub Actions:
-
-- Organization or user: `Kopchan`
-- Repository: `chadAI-connect`
-- Workflow filename: `publish.yml`
-- Environment name: оставить пустым
-- Allowed actions: `Allow npm publish`
-
-Секрет `NPM_TOKEN` после перехода на OIDC не используется, его можно удалить.
-`prepublishOnly` запускает тесты перед публикацией, а `files` в
-`package.json` ограничивает содержимое пакета.
-
-## Лицензия
-
-MIT

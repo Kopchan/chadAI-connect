@@ -40,14 +40,14 @@ const {
 } = require('./util');
 const pkg = require('../package.json');
 
-const HELP = `ChadAI Connect ${pkg.version}
-Подключает модели агрегатора ChadAI к OpenCode и DeepSeek Harness.
+const HELP = `chadAI Connect ${pkg.version}
+Подключает модели агрегатора chadAI к OpenCode и DeepSeek Harness.
 
 Использование:
   npx chadai-connect [опции]
 
 Опции:
-  -t, --token <token>    Токен ChadAI. Если не задан, сначала пробуются токены из конфигов,
+  -t, --token <token>    Токен chadAI. Если не задан, сначала пробуются токены из конфигов,
                          затем будет запрошен новый. Пустое значение (--token=) отключает
                          использование сохранённых токенов.
   --programs <list>      Harness через запятую: opencode,dsh (по умолчанию — выбор в TUI)
@@ -264,8 +264,8 @@ async function resolveToken(args, programs, allPrograms) {
     const checkingSaved = unique.some((candidate) => candidate.source !== 'аргумент --token');
     const spinner = startSpinner(
       checkingSaved
-        ? 'Проверяю сохранённый токен и загружаю модели ChadAI...'
-        : 'Загружаю модели ChadAI...',
+        ? 'Проверяю сохранённый токен и загружаю модели chadAI...'
+        : 'Загружаю модели chadAI...',
     );
     try {
       for (const candidate of unique) {
@@ -293,7 +293,7 @@ async function resolveToken(args, programs, allPrograms) {
   if (explicitEmpty) {
     console.log(style.dim('--token передан пустым: сохранённые токены не используются.'));
   } else if (unique.length > 0) {
-    console.log(style.yellow('Сохранённый токен не подошёл. Введите новый токен ChadAI.'));
+    console.log(style.yellow('Сохранённый токен не подошёл. Введите новый токен chadAI.'));
   }
 
   for (;;) {
@@ -392,10 +392,10 @@ function printSummary(results, errors, options) {
     console.log('');
     console.log(style.dim('Дальше:'));
     if (results.some((result) => result.kind === 'opencode')) {
-      console.log(style.dim('  OpenCode — перезапустите приложение и выберите модель ChadAI в списке.'));
+      console.log(style.dim('  OpenCode — перезапустите приложение и выберите модель chadAI в списке.'));
     }
     if (results.some((result) => result.kind === 'dsh')) {
-      console.log(style.dim('  DeepSeek Harness — Settings → Models → выберите модель ChadAI.'));
+      console.log(style.dim('  DeepSeek Harness — Settings → Models → выберите модель chadAI.'));
       console.log(style.dim('  Изменения подхватываются со следующего запроса, перезапуск не нужен.'));
     }
   }
@@ -416,7 +416,7 @@ async function main() {
     return;
   }
 
-  setTerminalTitle('ChadAI Connect');
+  setTerminalTitle('chadAI Connect');
 
   const detected = detectHarnesses();
   if (detected.length === 0) {
@@ -453,11 +453,11 @@ async function main() {
     return;
   }
   const { token, rawModels } = resolved;
-  if (!token || !rawModels) throw new Error('Не удалось получить токен ChadAI.');
+  if (!token || !rawModels) throw new Error('Не удалось получить токен chadAI.');
 
   const groups = groupModels(rawModels);
   if (groups.length === 0) {
-    throw new Error('ChadAI не вернул ни одной chat-модели.');
+    throw new Error('chadAI не вернул ни одной chat-модели.');
   }
 
   const initialSelection = buildInitialSelection(groups, programs);
