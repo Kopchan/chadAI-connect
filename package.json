@@ -1,6 +1,6 @@
 {
   "name": "chadai-connect",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connect ChadAI models to OpenCode and DeepSeek Harness",
   "license": "MIT",
   "author": "kopchan",
