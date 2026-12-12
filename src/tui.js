@@ -10,6 +10,8 @@ const {
   padEndVisible,
   clamp,
   isInteractive,
+  TOKEN_URL,
+  openUrl,
 } = require('./util');
 const { modelTags, compactNumber, formatCost } = require('./models');
 
@@ -476,21 +478,19 @@ function runModelSelect(groups, initialSelected) {
 function promptToken() {
   if (!isInteractive()) {
     throw new Error(
-      'Токен не задан. Передайте его через --token или переменную окружения CHADAI_API_KEY.',
+      `Токен не задан. Получите его здесь: ${TOKEN_URL} — затем передайте через --token или CHADAI_API_KEY.`,
     );
   }
 
   enterRaw();
   const prompt = 'Токен ChadAI: ';
   let token = '';
-  let error = '';
 
   return new Promise((resolve) => {
     const render = () => {
       const { columns } = terminalSize();
       const line = `${prompt}${'*'.repeat(token.length)}`;
-      const suffix = error ? `  ${style.red(error)}` : '';
-      process.stdout.write(`\r\x1b[2K${truncate(line + suffix, columns)}`);
+      process.stdout.write(`\r\x1b[2K${truncate(line, columns)}`);
     };
 
     const cleanup = () => {
@@ -517,7 +517,10 @@ function promptToken() {
       }
       if (isEnter(key)) {
         if (!token.trim()) {
-          error = 'Токен не может быть пустым.';
+          process.stdout.write(
+            `\r\x1b[2K${style.yellow('Токен пустой. Открываю страницу с токеном:')} ${style.cyan(TOKEN_URL)}\n`,
+          );
+          openUrl(TOKEN_URL);
           render();
           return;
         }
@@ -526,7 +529,6 @@ function promptToken() {
       }
       if (key.name === 'backspace') {
         token = token.slice(0, -1);
-        error = '';
         render();
         return;
       }
@@ -534,12 +536,14 @@ function promptToken() {
       if (key.name === 'return' || key.name === 'enter' || key.name === 'tab') return;
       if (str && !/[\x00-\x1f\x7f]/.test(str)) {
         token += str.replace(/[\r\n]/g, '');
-        error = '';
         render();
       }
     };
 
     process.stdin.on('keypress', onKey);
+    process.stdout.write(`\nТокен можно получить здесь: ${style.cyan(TOKEN_URL)}\n`);
+    process.stdout.write(style.dim('Нажмите «Создать ключ», введите любое имя (например, Harness) и сразу скопируйте ключ.\n'));
+    process.stdout.write(style.dim('Посмотреть ключ снова не получится — при потере придётся создать новый.\n'));
     process.stdout.write(`\n${prompt}`);
     render();
   });

@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 const useColor = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
@@ -252,6 +252,47 @@ function setTerminalTitle(title) {
   process.stdout.write(`\x1b]0;${safe}\x07`);
 }
 
+const TOKEN_URL = 'https://chadgpt.ru/profile/public-api';
+
+function isWsl() {
+  if (process.platform !== 'linux') return false;
+  try {
+    return /microsoft/i.test(fs.readFileSync('/proc/version', 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+function spawnDetached(command, args) {
+  try {
+    const child = spawn(command, args, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.on('error', () => {});
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function openUrl(url) {
+  if (process.platform === 'win32') {
+    return spawnDetached('cmd', ['/c', 'start', '', url]);
+  }
+  if (process.platform === 'darwin') {
+    return spawnDetached('open', [url]);
+  }
+  if (isWsl()) {
+    if (which('cmd.exe')) return spawnDetached('cmd.exe', ['/c', 'start', '', url]);
+    if (which('wslview')) return spawnDetached('wslview', [url]);
+  }
+  if (which('xdg-open')) return spawnDetached('xdg-open', [url]);
+  return false;
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -277,6 +318,8 @@ module.exports = {
   which,
   isInteractive,
   setTerminalTitle,
+  TOKEN_URL,
+  openUrl,
   sleep,
   setColorEnabled,
   colorEnabled: colorEnabledNow,

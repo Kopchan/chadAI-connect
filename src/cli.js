@@ -36,6 +36,7 @@ const {
   displayPath,
   isInteractive,
   setTerminalTitle,
+  TOKEN_URL,
 } = require('./util');
 const pkg = require('../package.json');
 
@@ -47,13 +48,19 @@ const HELP = `ChadAI Connect ${pkg.version}
 
 Опции:
   -t, --token <token>    Токен ChadAI. Если не задан, сначала пробуются токены из конфигов,
-                         затем будет запрошен новый.
+                         затем будет запрошен новый. Пустое значение (--token=) отключает
+                         использование сохранённых токенов.
   --programs <list>      Harness через запятую: opencode,dsh (по умолчанию — выбор в TUI)
   --endpoint <url>       API endpoint (по умолчанию ${DEFAULT_ENDPOINT})
   --dry-run              Показать план изменений, ничего не записывать
   --no-backup            Не создавать резервные копии .bak
   -h, --help             Показать справку
   -v, --version          Показать версию
+
+Токен:
+  Получить: ${TOKEN_URL}
+  Нажмите «Создать ключ», введите любое имя (например, Harness) и сразу скопируйте ключ.
+  Посмотреть ключ снова не получится — при потере придётся создать новый.
 
 Переменные окружения:
   CHADAI_API_KEY         Токен, если не передан через --token
@@ -75,6 +82,7 @@ function parseArgs(argv) {
   const result = {
     token: '',
     tokenSource: null,
+    tokenExplicit: false,
     programs: null,
     endpoint: DEFAULT_ENDPOINT,
     dryRun: false,
@@ -102,17 +110,23 @@ function parseArgs(argv) {
     } else if (arg === '--no-backup') {
       result.backup = false;
     } else if (arg === '-t' || arg === '--token') {
-      const value = argv[i + 1];
-      if (!value || value.startsWith('-')) throw new Error(`Для ${arg} требуется значение.`);
+      const hasNext = i + 1 < argv.length;
+      const value = hasNext ? argv[i + 1] : '';
+      if (!hasNext || (value.startsWith('-') && value !== '')) {
+        throw new Error(`Для ${arg} требуется значение.`);
+      }
       result.token = value;
       result.tokenSource = 'cli';
+      result.tokenExplicit = true;
       i += 1;
     } else if (arg.startsWith('--token=')) {
       result.token = arg.slice('--token='.length);
-      result.tokenSource = result.token ? 'cli' : null;
+      result.tokenSource = 'cli';
+      result.tokenExplicit = true;
     } else if (arg.startsWith('-t=')) {
       result.token = arg.slice(3);
-      result.tokenSource = result.token ? 'cli' : null;
+      result.tokenSource = 'cli';
+      result.tokenExplicit = true;
     } else if (arg === '--programs') {
       const value = argv[i + 1];
       if (!value || value.startsWith('-')) throw new Error('Для --programs требуется значение.');
@@ -217,16 +231,22 @@ function collectConfigTokens(programs, allPrograms = []) {
 }
 
 async function resolveToken(args, programs, allPrograms) {
-  const configTokens = collectConfigTokens(programs, allPrograms);
   const explicit = String(args.token || '').trim();
+  const explicitCli = args.tokenSource === 'cli';
+  const explicitEmpty = explicitCli && !explicit;
+  const configTokens = explicitEmpty
+    ? []
+    : collectConfigTokens(programs, allPrograms);
   const candidates = [];
 
-  if (explicit && args.tokenSource === 'cli') {
+  if (explicit && explicitCli) {
     candidates.push({ token: explicit, source: 'аргумент --token' });
   }
-  for (const entry of configTokens) candidates.push(entry);
-  if (explicit && args.tokenSource !== 'cli') {
-    candidates.push({ token: explicit, source: 'переменная окружения' });
+  if (!explicitEmpty) {
+    for (const entry of configTokens) candidates.push(entry);
+    if (explicit && !explicitCli) {
+      candidates.push({ token: explicit, source: 'переменная окружения' });
+    }
   }
 
   const seen = new Set();
@@ -269,7 +289,9 @@ async function resolveToken(args, programs, allPrograms) {
     return { token: chosen.token, rawModels };
   }
 
-  if (unique.length > 0) {
+  if (explicitEmpty) {
+    console.log(style.dim('--token передан пустым: сохранённые токены не используются.'));
+  } else if (unique.length > 0) {
     console.log(style.yellow('Сохранённый токен не подошёл. Введите новый токен ChadAI.'));
   }
 
