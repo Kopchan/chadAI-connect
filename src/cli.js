@@ -52,6 +52,10 @@ const HELP = `chadAI Connect ${pkg.version}
 
 Использование:
   npx chadai-connect [опции]
+  pnpx chadai-connect [опции]
+  yarn dlx chadai-connect [опции]
+  bunx chadai-connect [опции]
+  node bin/chadai-connect.js [опции]
 
 Опции:
   -t, --token <token>    API ключ chad AI. Если не задан, сначала пробуются API ключи из конфигов,
@@ -64,6 +68,17 @@ const HELP = `chadAI Connect ${pkg.version}
   --no-backup            Не создавать резервные копии
   -h, --help             Показать справку
   -v, --version          Показать версию
+
+Примеры:
+  npx chadai-connect
+  npx chadai-connect -t=chad-…
+  npx chadai-connect --programs=opencode,dsh -t=chad-…
+  npx chadai-connect --dry-run --programs=opencode -t=chad-…
+  npx chadai-connect --uninstall --programs=opencode,dsh
+  pnpx chadai-connect -t=chad-…
+  yarn dlx chadai-connect -t=chad-…
+  bunx chadai-connect -t=chad-…
+  node bin/chadai-connect.js -h
 
 API ключ:
   Получить: ${TOKEN_URL}
