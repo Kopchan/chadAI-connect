@@ -70,12 +70,13 @@ API ключ chad AI можно получить здесь: <https://chadgpt.ru
 
 | Переменная | Описание |
 | --- | --- |
-| `CHADAI_API_KEY` | API ключ, если не передан аргументом |
-| `CHADAI_BASE_URL` | base URL, если не передан флагом |
-| `DSH_HOME` | альтернативный home DSH |
-| `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` | альтернативный путь до конфига OpenCode |
+| `CHADAI_API_KEY` | API ключ, если не передан `-t/--token` |
+| `CHADAI_BASE_URL` | Base URL API, если не передан `--base-url` |
+| `DSH_HOME` | альтернативный home DeepSeek Harness |
+| `OPENCODE_CONFIG` | точный путь к `opencode.json`/`opencode.jsonc` |
+| `OPENCODE_CONFIG_DIR` | каталог конфигурации OpenCode |
 | `XDG_CONFIG_HOME` | базовый XDG-каталог конфигурации |
-| `NO_COLOR` | отключение цветов и форматирования |
+| `NO_COLOR` | отключить цвета |
 
 Приоритет пути конфига OpenCode: `OPENCODE_CONFIG` → `OPENCODE_CONFIG_DIR` →
 `XDG_CONFIG_HOME/opencode` → `~/.config/opencode`.
