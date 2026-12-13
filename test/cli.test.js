@@ -19,6 +19,17 @@ test('parses --base-url and -v/--version', () => {
   assert.throws(() => parseArgs(['--base-url', 'ftp://x/v1']), /http:\/\/ или https:\/\//);
 });
 
+test('uses CHADAI_BASE_URL from the environment', () => {
+  const previous = process.env.CHADAI_BASE_URL;
+  process.env.CHADAI_BASE_URL = 'https://env.example/v1';
+  try {
+    assert.equal(parseArgs([]).baseUrl, 'https://env.example/v1');
+  } finally {
+    if (previous === undefined) delete process.env.CHADAI_BASE_URL;
+    else process.env.CHADAI_BASE_URL = previous;
+  }
+});
+
 test('distinguishes an explicit empty token from no token', () => {
   const savedKey = process.env.CHADAI_API_KEY;
   delete process.env.CHADAI_API_KEY;

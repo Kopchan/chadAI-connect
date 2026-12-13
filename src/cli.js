@@ -72,8 +72,11 @@ API ключ:
 
 Переменные окружения:
   CHADAI_API_KEY         API ключ, если не передан через --token
+  CHADAI_BASE_URL        Base URL API (по умолчанию https://chadgpt.ru/api/v1)
   DSH_HOME               Каталог DeepSeek Harness (по умолчанию ~/.dsh)
   OPENCODE_CONFIG        Путь к opencode.json
+  OPENCODE_CONFIG_DIR    Каталог конфигурации OpenCode
+  XDG_CONFIG_HOME        Базовый XDG-каталог конфигурации
 
 Управление в TUI:
   ←/→       переключение колонок (owned_by)
@@ -106,7 +109,7 @@ function parseArgs(argv) {
     tokenSource: null,
     tokenExplicit: false,
     programs: null,
-    baseUrl: DEFAULT_ENDPOINT,
+    baseUrl: parseBaseUrl(process.env.CHADAI_BASE_URL || DEFAULT_ENDPOINT),
     dryRun: false,
     uninstall: false,
     backup: true,
