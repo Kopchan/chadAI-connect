@@ -107,7 +107,7 @@ const DEFAULT_FALLBACK = {
   reasoning: false,
 };
 
-// Confirmed against the live chadAI gateway (image tokens in the usage block).
+// Confirmed against the live chad AI gateway (image tokens in the usage block).
 // Keep this table explicit: a family-wide guess would be wrong for the other
 // DeepSeek V4 routes, which ignore images.
 const MODEL_OVERRIDES = {

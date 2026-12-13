@@ -41,30 +41,30 @@ const {
 const pkg = require('../package.json');
 
 const HELP = `chadAI Connect ${pkg.version}
-Подключает модели агрегатора chadAI к OpenCode и DeepSeek Harness.
+Подключает модели агрегатора chad AI к OpenCode и DeepSeek Harness.
 
 Использование:
   npx chadai-connect [опции]
 
 Опции:
-  -t, --token <token>    Токен chadAI. Если не задан, сначала пробуются токены из конфигов,
+  -t, --token <token>    API ключ chad AI. Если не задан, сначала пробуются API ключи из конфигов,
                          затем будет запрошен новый. Пустое значение (--token=) отключает
-                         использование сохранённых токенов.
+                         использование сохранённых API ключей.
   --programs <list>      Harness через запятую: opencode,dsh (по умолчанию — выбор в TUI)
-  --endpoint <url>       API endpoint (по умолчанию ${DEFAULT_ENDPOINT})
+  --base-url <url>       Base URL API (по умолчанию ${DEFAULT_ENDPOINT})
   --dry-run              Показать план изменений, ничего не записывать
   --no-backup            Не создавать резервные копии .bak
   -h, --help             Показать справку
   -v, --version          Показать версию
 
-Токен:
+API ключ:
   Получить: ${TOKEN_URL}
   Нажмите «Создать ключ», введите любое имя (например, Harness) и сразу скопируйте ключ.
   Посмотреть ключ снова не получится — при потере придётся создать новый.
 
 Переменные окружения:
-  CHADAI_API_KEY         Токен, если не передан через --token
-  CHAD_TOKEN             Альтернативное имя переменной с токеном
+  CHADAI_API_KEY         API ключ, если не передан через --token
+  CHAD_TOKEN             Альтернативное имя переменной с API ключом
   DSH_HOME               Каталог DeepSeek Harness (по умолчанию ~/.dsh)
   OPENCODE_CONFIG        Путь к opencode.json
 
@@ -84,7 +84,7 @@ function parseArgs(argv) {
     tokenSource: null,
     tokenExplicit: false,
     programs: null,
-    endpoint: DEFAULT_ENDPOINT,
+    baseUrl: DEFAULT_ENDPOINT,
     dryRun: false,
     backup: true,
     help: false,
@@ -135,13 +135,13 @@ function parseArgs(argv) {
       i += 1;
     } else if (arg.startsWith('--programs=')) {
       result.programs = arg.slice('--programs='.length).split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
-    } else if (arg === '--endpoint') {
+    } else if (arg === '--base-url') {
       const value = argv[i + 1];
-      if (!value || value.startsWith('-')) throw new Error('Для --endpoint требуется значение.');
-      result.endpoint = value;
+      if (!value || value.startsWith('-')) throw new Error('Для --base-url требуется значение.');
+      result.baseUrl = value;
       i += 1;
-    } else if (arg.startsWith('--endpoint=')) {
-      result.endpoint = arg.slice('--endpoint='.length);
+    } else if (arg.startsWith('--base-url=')) {
+      result.baseUrl = arg.slice('--base-url='.length);
     } else {
       throw new Error(`Неизвестный аргумент: ${arg}. Используйте --help.`);
     }
@@ -264,13 +264,13 @@ async function resolveToken(args, programs, allPrograms) {
     const checkingSaved = unique.some((candidate) => candidate.source !== 'аргумент --token');
     const spinner = startSpinner(
       checkingSaved
-        ? 'Проверяю сохранённый токен и загружаю модели chadAI...'
-        : 'Загружаю модели chadAI...',
+        ? 'Проверяю сохранённый API ключ и загружаю модели chad AI...'
+        : 'Загружаю модели chad AI...',
     );
     try {
       for (const candidate of unique) {
         try {
-          rawModels = await fetchModels(candidate.token, { endpoint: args.endpoint });
+          rawModels = await fetchModels(candidate.token, { endpoint: args.baseUrl });
           chosen = candidate;
           break;
         } catch (error) {
@@ -285,15 +285,15 @@ async function resolveToken(args, programs, allPrograms) {
 
   if (chosen) {
     if (chosen.source !== 'аргумент --token') {
-      console.log(style.dim(`Использую токен из ${chosen.source}.`));
+      console.log(style.dim(`Использую API ключ из ${chosen.source}.`));
     }
     return { token: chosen.token, rawModels };
   }
 
   if (explicitEmpty) {
-    console.log(style.dim('--token передан пустым: сохранённые токены не используются.'));
+    console.log(style.dim('--token передан пустым: сохранённые API ключи не используются.'));
   } else if (unique.length > 0) {
-    console.log(style.yellow('Сохранённый токен не подошёл. Введите новый токен chadAI.'));
+    console.log(style.yellow('Сохранённый API ключ не подошёл. Введите новый API ключ chad AI.'));
   }
 
   for (;;) {
@@ -302,13 +302,13 @@ async function resolveToken(args, programs, allPrograms) {
     const token = String(entered).trim();
     if (!token) continue;
 
-    const spinner = startSpinner('Проверяю токен...');
+    const spinner = startSpinner('Проверяю API ключ...');
     try {
-      rawModels = await fetchModels(token, { endpoint: args.endpoint });
+      rawModels = await fetchModels(token, { endpoint: args.baseUrl });
       return { token, rawModels };
     } catch (error) {
       if (error.code === 'UNAUTHORIZED') {
-        console.log(style.red('Токен не подошёл. Попробуйте ещё раз.'));
+        console.log(style.red('API ключ не подошёл. Попробуйте ещё раз.'));
         continue;
       }
       throw error;
@@ -392,10 +392,10 @@ function printSummary(results, errors, options) {
     console.log('');
     console.log(style.dim('Дальше:'));
     if (results.some((result) => result.kind === 'opencode')) {
-      console.log(style.dim('  OpenCode — перезапустите приложение и выберите модель chadAI в списке.'));
+      console.log(style.dim('  OpenCode — перезапустите приложение и выберите модель chad AI в списке.'));
     }
     if (results.some((result) => result.kind === 'dsh')) {
-      console.log(style.dim('  DeepSeek Harness — Settings → Models → выберите модель chadAI.'));
+      console.log(style.dim('  DeepSeek Harness — Settings → Models → выберите модель chad AI.'));
       console.log(style.dim('  Изменения подхватываются со следующего запроса, перезапуск не нужен.'));
     }
   }
@@ -453,11 +453,11 @@ async function main() {
     return;
   }
   const { token, rawModels } = resolved;
-  if (!token || !rawModels) throw new Error('Не удалось получить токен chadAI.');
+  if (!token || !rawModels) throw new Error('Не удалось получить API ключ chad AI.');
 
   const groups = groupModels(rawModels);
   if (groups.length === 0) {
-    throw new Error('chadAI не вернул ни одной chat-модели.');
+    throw new Error('chad AI не вернул ни одной chat-модели.');
   }
 
   const initialSelection = buildInitialSelection(groups, programs);
@@ -481,7 +481,7 @@ async function main() {
         const merged = mergeOpenCodeConfig(config, {
           token,
           models: selectedModels,
-          endpoint: args.endpoint,
+          endpoint: args.baseUrl,
         });
         plans.push({
           program,
@@ -496,7 +496,7 @@ async function main() {
           profiles: program.profiles,
           token,
           models: selectedModels,
-          endpoint: args.endpoint,
+          endpoint: args.baseUrl,
           dryRun: true,
           backup: args.backup,
         });
@@ -554,7 +554,7 @@ async function main() {
           profiles: plan.program.profiles,
           token,
           models: selectedModels,
-          endpoint: args.endpoint,
+          endpoint: args.baseUrl,
           dryRun: false,
           backup: args.backup,
         });

@@ -32,7 +32,7 @@ async function fetchModels(token, options = {}) {
     );
   }
   if (!token || !String(token).trim()) {
-    throw new chadAIError('Не задан токен chadAI.', { code: 'MISSING_TOKEN' });
+    throw new chadAIError('Не задан API ключ chad AI.', { code: 'MISSING_TOKEN' });
   }
 
   const base = normalizeEndpoint(endpoint);
@@ -71,12 +71,12 @@ async function fetchModels(token, options = {}) {
     const snippet = text.trim().slice(0, 400);
     if (response.status === 401 || response.status === 403) {
       throw new chadAIError(
-        `chadAI отклонил токен (HTTP ${response.status}). Проверьте токен и повторите запуск.`,
+        `chad AI отклонил API ключ (HTTP ${response.status}). Проверьте API ключ и повторите запуск.`,
         { code: 'UNAUTHORIZED', status: response.status, body: snippet },
       );
     }
     throw new chadAIError(
-      `chadAI вернул HTTP ${response.status}${snippet ? `: ${snippet}` : ''}`,
+      `chad AI вернул HTTP ${response.status}${snippet ? `: ${snippet}` : ''}`,
       { code: 'HTTP_ERROR', status: response.status, body: snippet },
     );
   }
@@ -100,7 +100,7 @@ async function fetchModels(token, options = {}) {
         : null;
   if (!Array.isArray(data)) {
     throw new chadAIError(
-      'В ответе chadAI нет массива моделей (ожидался объект с полем data).',
+      'В ответе chad AI нет массива моделей (ожидался объект с полем data).',
       { code: 'BAD_SHAPE', status: response.status, body: text.slice(0, 1000) },
     );
   }

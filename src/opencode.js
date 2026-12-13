@@ -128,7 +128,7 @@ function mergeOpenCodeConfig(config, options) {
     token,
     models,
     endpoint,
-    providerName = 'chadAI',
+    providerName = 'chad AI',
   } = options;
   const next = JSON.parse(JSON.stringify(config));
   const kind = openCodeKind(next);

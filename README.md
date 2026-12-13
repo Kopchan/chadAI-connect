@@ -1,57 +1,63 @@
 # chadAI Connect
 
-Кроссплатформенная утилита для `npx`, которая подключает модели агрегатора
-[chadAI](https://chadgpt.ru) к конфигам популярных harness:
+Кроссплатформенная TUI-утилита, которая подключает модели агрегатора
+[chad AI](https://chadgpt.ru) и генерирует статические конфиги для
+**OpenCode** и **DeepSeek Harness** (DSH).
 
-- **OpenCode** — глобальный `opencode.json` (поддерживаются схемы V2 `providers` и V1 `provider`);
-- **DeepSeek Harness** (`dsh`) — профили из `$DSH_HOME/profiles/*/cordis.patch.yml`
-  и общий файл credentials.
-
-Утилита запрашивает токен (если он не передан), получает список моделей с
-`https://chadgpt.ru/api/v1/models`, показывает их колонками по `owned_by` и
-позволяет выбрать нужные модели в терминале.
+```bash
+npx chadai-connect
+```
 
 ![chadAI Connect: выбор моделей по колонкам](assets/chadai-connect.png)
 
-## Установка
+## Чем отличается от [chadAI Setup](https://npmjs.com/package/chadai-setup)
 
-```bash
-npx chadai-connect
-# или
-npm install -g chadai-connect
-```
+Обе утилиты подключают chad AI, но делают это по-разному.
 
-Репозиторий: <https://github.com/Kopchan/chadAI-connect>
+**`npx chadai-connect`** — разовый генератор статического конфига:
 
-## Быстрый старт
+- забирает `/v1/models` один раз и показывает модели колонками;
+- записывает выбранные модели прямо в конфиг;
+- переиспользует API ключ из конфигов для опроса списка, а не запрашивает новый;
+- контекст, vision и reasoning берёт из эвристик по семейству модели
+  (указано в [таблице](#fallback-таблица-возможностей));
+- новые модели и цены появятся только после повторного запуска.
 
-```bash
-npx chadai-connect
-```
+**`npx chadai-setup`** — установщик плагинов:
 
-С токеном:
+- ставит плагины (`opencode-chadai`, `dsh-chadai`) в harness;
+- каталог моделей загружает сам плагин из `/v1/models` при запуске harness;
+- пополняет недостающую информацию о моделях из [models.dev](https://models.dev);
+- лимиты, цены, vision и reasoning обновляются без повторного запуска установщика;
+- делит каталог на `chad AI` (активные) и `chad AI (Legacy)`.
 
-```bash
-npx chadai-connect -t chad-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-```
+Итого: `chadai-connect` — если нужен статический снимок каталога на выбранные модели.
+`chadai-setup` — если нужен плагин с живым каталогом и отдельной legacy-группой.
 
-Или через переменную окружения:
+## Опции запуска
 
-```bash
-CHADAI_API_KEY=chad-... npx chadai-connect
-```
+| Опция | Описание |
+| --- | --- |
+| `-t`, `--token <token>` | API ключ chad AI |
+| `--programs <list>` | `opencode,dsh` — без интерактивного выбора программ |
+| `--base-url <url>` | Base URL API, по умолчанию `https://chadgpt.ru/api/v1` |
+| `--dry-run` | Показать план, ничего не записывать |
+| `--no-backup` | Не создавать .bak |
+| `-h`, `--help` | Справка |
+| `-v`, `--version` | Версия |
 
-Пример с явным выбором harness (без интерактивного вопроса):
+Если `-t|--token` не задан: сначала пробуются API ключи из конфигов, затем запрос нового.
 
-```bash
-npx chadai-connect --programs opencode,dsh -t chad-...
-```
+Если `-t|--token` задан как флаг без значения: отключает сохранённые API ключи.
 
-Показать план изменений, ничего не записывая:
+Переменные окружения:
 
-```bash
-npx chadai-connect --dry-run -t chad-...
-```
+| Переменная | Описание |
+| --- | --- |
+| `CHADAI_API_KEY`, `CHAD_TOKEN` | API ключ, если не передан аргументом |
+| `DSH_HOME` | альтернативный home DSH |
+| `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` | альтернативный путь до конфига OpenCode |
+| `NO_COLOR` | отключение цветов и форматирования (если терминал не поддерживает) |
 
 Локальный запуск из репозитория:
 
@@ -63,40 +69,10 @@ npm link
 chadai-connect
 ```
 
-## Токен
-
-Получить токен: <https://chadgpt.ru/profile/public-api>
-
-На странице нажмите «Создать ключ», введите любое имя (например, `Harness`) и
-сразу скопируйте ключ. Посмотреть сохранённый ключ в аккаунте снова не
-получится — при потере придётся создавать новый.
-
-Порядок получения токена:
-
-1. Если передан `--token`, он пробуется первым. Если он не подошёл, утилита
-   переходит к сохранённым токенам.
-2. Если `--token` не передан, сначала ищется токен в конфигах:
-   - OpenCode: `providers.chadai.settings.apiKey` (V2) или
-     `provider.chadai.options.apiKey` (V1);
-   - DeepSeek Harness: `$DSH_HOME/.credentials.yaml`, ref `CHADAI_API_KEY`
-     (или ref, указанный в `apiKeyEnv` маршрута `chadai`).
-3. Если сохранённый токен не подошёл (HTTP 401/403), запрашивается новый.
-4. Введённый токен проверяется сразу; при ошибке запрос повторяется, а не
-   завершает работу.
-
-Если запустить с `--token=` (пустое значение), сохранённые токены из конфигов
-и переменные окружения игнорируются — утилита сразу запросит новый токен.
-Если нажать Enter с пустым вводом, откроется страница с ключами.
-
-Переменная окружения `CHADAI_API_KEY` используется после токенов из конфигов,
-если не передан явный `--token`.
-
 ## Управление
 
-При запуске вкладка терминала переименовывается в **chadAI Connect**.
-
 Сначала утилита показывает найденные программы (OpenCode и/или DeepSeek
-Harness) и спрашивает, какие конфиги менять. Затем берёт токен из конфигов или
+Harness) и спрашивает, какие конфиги менять. Затем берёт API ключ из конфигов или
 запрашивает его скрытым вводом. После загрузки моделей открывается выбор:
 
 | Клавиша | Действие |
@@ -115,10 +91,9 @@ Harness) и спрашивает, какие конфиги менять. Зат
 
 - `R` — предполагается поддержка reasoning / thinking;
 - `V` — предполагается поддержка изображений (vision);
-- `old` — `is_old_model: true` в ответе API.
+- `old` — модель более не новая в своём семействе (`is_old_model: true` в ответе API).
 
-После применения и вывода итога утилита завершает процесс и выходит из
-терминала, не оставляя запущенных handles.
+После применения и вывода итога утилита выходит, не оставляя запущенных handles.
 
 ## Что считается выбранным по умолчанию
 
@@ -140,7 +115,7 @@ Harness) и спрашивает, какие конфиги менять. Зат
 {
   "providers": {
     "chadai": {
-      "name": "chadAI",
+      "name": "chad AI",
       "package": "@ai-sdk/openai-compatible",
       "settings": {
         "baseURL": "https://chadgpt.ru/api/v1",
@@ -164,8 +139,7 @@ Harness) и спрашивает, какие конфиги менять. Зат
 }
 ```
 
-Поля `cost`, `limit`, `reasoning` и `input` пишутся одной строкой, без
-переносов. `cost` берётся из ответа API chadAI (`input_cost_per_million_tokens`,
+Поля `cost` берётся из ответа API chad AI (`input_cost_per_million_tokens`,
 `output_cost_per_million_tokens`, `cached_cost_per_million_tokens`) и
 записывается как есть — в рублях за 1 млн токенов.
 
@@ -188,7 +162,7 @@ Harness) и спрашивает, какие конфиги менять. Зат
     providers:
       chadai:
         apiKeyEnv: CHADAI_API_KEY
-        displayName: chadAI
+        displayName: chad AI
         api: openai-completions
         baseURL: https://chadgpt.ru/api/v1
         compat: {supportsDeveloperRole: false, maxTokensField: max_tokens}
@@ -202,9 +176,7 @@ Harness) и спрашивает, какие конфиги менять. Зат
             compat: {thinkingFormat: deepseek}
 ```
 
-Здесь `input`, `reasoningEfforts` и `compat` также пишутся одной строкой.
-
-Токен хранится не в patch-файле, а в `$DSH_HOME/.credentials.yaml` в виде
+API ключ хранится не в patch-файле, а в `$DSH_HOME/.credentials.yaml` в виде
 ссылки:
 
 ```yaml
@@ -221,35 +193,30 @@ refs:
 
 ## Fallback-таблица возможностей
 
-API chadAI отдаёт `id`, `owned_by`, цены и `is_old_model`, но не отдаёт
+API chad AI отдаёт `id`, `owned_by`, цены и `is_old_model`, но не отдаёт
 контекст, лимит вывода, vision и reasoning. Утилита использует консервативные
 эвристики по семействам:
 
 | Семейство | Контекст | Вывод | Vision | Reasoning |
 | --- | ---: | ---: | --- | --- |
 | OpenAI GPT-4.1 | 1 047 576 | 32 768 | да | нет |
-| OpenAI GPT-5.x | 400 000 | 128 000 | да | по названию (`thinking`, `codex`, `astra`, `sol`, `terra`, `pro`) |
-| OpenAI GPT-6.x | 1 000 000 | 128 000 | да | по названию |
-| Anthropic Claude 4.x | 200 000 | 128 000 | да | да, кроме `haiku` |
-| Anthropic Claude 5.x | 1 000 000 | 128 000 | да | да, кроме `haiku` |
-| Google Gemini | 1 000 000 | 65 536 | да | `pro`/`argon`/`carbon`/`hydrogen`/`neon`, не `flash`/`lite` |
-| DeepSeek V4 | 1 000 000 | 384 000 | `v4.1-flash` — да, остальные — нет | `pro`, `v4.1`, `thinking`, `r1` |
-| Zhipu GLM | 1 000 000 | 128 000 | нет | всё, кроме `flash` |
+| OpenAI GPT-5.x | 400 000 | 128 000 | да | `thinking`, `codex`, `astra`, `sol`, `terra`, `pro` |
+| OpenAI GPT-6.x | 1 000 000 | 128 000 | да | кроме `luna` |
+| Anthropic Claude 4.x | 200 000 | 128 000 | да | кроме `haiku` |
+| Anthropic Claude 5.x | 1 000 000 | 128 000 | да | кроме `haiku` |
+| Google Gemini | 1 000 000 | 65 536 | да | `pro`,`argon`,`carbon`,`hydrogen`,`neon` |
+| DeepSeek V4 | 1 000 000 | 384 000 | `v4.1-flash` | `pro`, `v4.1`, `thinking`, `r1` |
+| Zhipu GLM | 1 000 000 | 128 000 | нет | кроме `flash` |
 | Moonshot Kimi | 1 000 000 | 128 000 | нет | да |
-| Alibaba Qwen | 1 000 000 | 64 000 | `vl`/`vision` | `max`/`thinking`/`pro` |
+| Alibaba Qwen | 1 000 000 | 64 000 | `vl`, `vision` | `max`, `thinking`, `pro` |
 | MiniMax | 1 000 000 | 128 000 | нет | да |
 | Amazon | 1 000 000 | 128 000 | да | по названию |
-| xAI Grok | 500 000 / 2 000 000 (`fast`) | 128 000 / 32 000 (`fast`) | да | только `thinking` |
+| xAI Grok | 500 000 / 2 000 000 (`fast`) | 128 000 / 32 000 (`fast`) | да | `thinking` |
 | Неизвестное | 128 000 | 32 000 | нет | нет |
 
 Это именно предположения: если ваш шлюз или модель ведут себя иначе, значения
 можно поправить в сгенерированном конфиге. Утилита не выполняет пробные
 запросы к моделям.
-
-Отдельно проверено вживую: `deepseek-v4.1-flash` принимает изображения
-(в ответе есть `image_tokens`, модель определяет цвет картинки), а
-`deepseek-v4-flash` и `deepseek-v4-pro` изображение игнорируют. Поэтому vision
-включён только для `deepseek-v4.1-flash`.
 
 ### Effort-профили
 
@@ -272,42 +239,25 @@ API chadAI отдаёт `id`, `owned_by`, цены и `is_old_model`, но не 
 
 В OpenCode при поддержке отключения добавляется `"toggle": true`, а в DSH —
 ключ `off` в `reasoningEfforts`. Если модель не принимает `none`, ключа `off`
-нет. У Qwen доступен только переключатель `off`, потому что остальные
-значения upstream отклоняет.
+нет.
 
 Модели, которые не являются чат-моделями (`embedding`, `transcribe`,
 `whisper`, `tts`, генерация изображений и т.п.), в список не попадают.
 
-## Флаги
-
-```
--t, --token <token>    Токен chadAI. Если не задан, сначала пробуются токены из конфигов,
-                       затем запрос нового. Пустое значение (--token=) отключает
-                       сохранённые токены.
---programs <list>      opencode,dsh — без интерактивного выбора программ
---endpoint <url>       API endpoint (по умолчанию https://chadgpt.ru/api/v1)
---dry-run              Показать план, ничего не записывать
---no-backup            Не создавать .bak
--h, --help             Справка
--v, --version          Версия
-```
-
-Переменные окружения: `CHADAI_API_KEY`, `CHAD_TOKEN`, `DSH_HOME`,
-`OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR`, `NO_COLOR`.
-
 ## Безопасность
 
-- Токен записывается в `opencode.json` (поле `apiKey`) и в
+- API ключ записывается в `opencode.json` (поле `apiKey`) и в
   `$DSH_HOME/.credentials.yaml` (ref `CHADAI_API_KEY`). Это обычные файлы
   конфигурации; не публикуйте их.
-- Резервные копии `.bak` могут содержать предыдущий токен. Удалите их, если
+- Резервные копии `.bak` могут содержать предыдущий API ключ. Удалите их, если
   они больше не нужны.
-- Утилита не отправляет токен никуда, кроме выбранного `--endpoint`
+- Утилита не отправляет API ключ никуда, кроме выбранного `--base-url`
   (по умолчанию `https://chadgpt.ru/api/v1`).
 
 ## Известные ограничения
 
-- Возможности моделей — эвристики, а не данные API (см. таблицу выше).
+- Возможности моделей — эвристики, а не данные API
+  (см. [таблицу](#fallback-таблица-возможностей) выше).
 - При редактировании JSONC-конфига OpenCode комментарии не сохраняются:
   файл перезаписывается обычным JSON.
 - Если в `cordis.patch.yml` уже есть `llm-pi-ai` **и** выражения `!!js`,
@@ -315,4 +265,5 @@ API chadAI отдаёт `id`, `owned_by`, цены и `is_old_model`, но не 
   случае добавьте маршрут `chadai` вручную или уберите `!!js` из файла.
 - Модели, которые были в конфиге, но исчезли из API, не сохраняются: список
   синхронизируется с ответом `/models`.
+- Не совместим с chadAI Setup, слепо добавляя провайдера и не удаляя результаты его работы.
 

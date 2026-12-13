@@ -4,6 +4,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseArgs } = require('../src/cli');
 
+test('parses --base-url and -v/--version', () => {
+  const spaced = parseArgs(['--base-url', 'https://proxy.example/v1']);
+  assert.equal(spaced.baseUrl, 'https://proxy.example/v1');
+
+  const inline = parseArgs(['--base-url=https://proxy.example/v2']);
+  assert.equal(inline.baseUrl, 'https://proxy.example/v2');
+
+  assert.equal(parseArgs(['-v']).version, true);
+  assert.equal(parseArgs(['--version']).version, true);
+
+  assert.throws(() => parseArgs(['--endpoint', 'https://x']), /Неизвестный аргумент/);
+});
+
 test('distinguishes an explicit empty token from no token', () => {
   const savedKey = process.env.CHADAI_API_KEY;
   const savedToken = process.env.CHAD_TOKEN;

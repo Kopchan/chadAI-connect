@@ -478,13 +478,13 @@ function runModelSelect(groups, initialSelected) {
 function promptToken() {
   if (!isInteractive()) {
     throw new Error(
-      `Токен не задан. Получите его здесь: ${TOKEN_URL} — затем передайте через --token или CHADAI_API_KEY.`,
+      `API ключ не задан. Получите его здесь: ${TOKEN_URL} — затем передайте через --token или CHADAI_API_KEY.`,
     );
   }
 
   enterRaw();
   process.stdout.write('\x1b[?25h');
-  const prompt = 'Токен chadAI: ';
+  const prompt = 'API ключ chad AI: ';
   const hintText = '[ Enter ] — открыть в браузере';
   let token = '';
 
@@ -526,7 +526,7 @@ function promptToken() {
       if (isEnter(key)) {
         if (!token.trim()) {
           process.stdout.write(
-            `\r\x1b[2K${style.yellow('Токен пустой. Открываю страницу с токеном:')} ${style.cyan(TOKEN_URL)}\n`,
+            `\r\x1b[2K${style.yellow('API ключ пустой. Открываю страницу с API ключом:')} ${style.cyan(TOKEN_URL)}\n`,
           );
           openUrl(TOKEN_URL);
           render();
@@ -549,7 +549,7 @@ function promptToken() {
     };
 
     process.stdin.on('keypress', onKey);
-    process.stdout.write(`\nТокен можно получить здесь: ${style.cyan(TOKEN_URL)}\n`);
+    process.stdout.write(`\nAPI ключ можно получить здесь: ${style.cyan(TOKEN_URL)}\n`);
     process.stdout.write(style.dim('Нажмите «Создать ключ», введите любое имя (например, Harness) и сразу скопируйте ключ.\n'));
     process.stdout.write(style.dim('Посмотреть ключ снова не получится — при потере придётся создать новый.\n'));
     process.stdout.write(`\n${prompt}`);

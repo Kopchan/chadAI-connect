@@ -102,7 +102,7 @@ function ensureChildMap(parent, key, doc, filePath) {
 function buildDshProviderConfig(models, endpoint) {
   return {
     apiKeyEnv: CREDENTIAL_REF,
-    displayName: 'chadAI',
+    displayName: 'chad AI',
     api: 'openai-completions',
     baseURL: endpoint,
     compat: {
@@ -147,7 +147,7 @@ function renderFreshEntry(entry) {
 }
 
 /**
- * Merge the chadAI route into a profile patch file.
+ * Merge the chad AI route into a profile patch file.
  *
  * When the file already contains `llm-pi-ai`, the YAML AST is edited in place
  * so comments and every other provider survive. When it does not, a new entry
