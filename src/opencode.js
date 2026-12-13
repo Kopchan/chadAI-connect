@@ -185,6 +185,16 @@ function writeOpenCodeConfig(configPath, config, { backup = true } = {}) {
   return { path: configPath, backupPath: result.backupPath, unchanged: false };
 }
 
+function removeOpenCodeChadai(config) {
+  const kind = openCodeKind(config);
+  const container = providerContainer(config, kind);
+  if (!container || typeof container !== 'object' || !container.chadai) {
+    return { changed: false, kind };
+  }
+  delete container.chadai;
+  return { changed: true, kind };
+}
+
 module.exports = {
   OPENCODE_SCHEMA,
   OPENAI_COMPATIBLE_PACKAGE,
@@ -194,6 +204,7 @@ module.exports = {
   getOpenCodeChadaiModelIds,
   hasOpenCodeChadai,
   getOpenCodeChadaiApiKey,
+  removeOpenCodeChadai,
   mergeOpenCodeConfig,
   stringifyOpenCodeConfig,
   writeOpenCodeConfig,

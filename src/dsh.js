@@ -427,6 +427,13 @@ function applyDsh(options) {
     return {
       dryRun: true,
       credentialsPath,
+      credentialsChanged,
+      provider: {
+        id: PROVIDER_ID,
+        displayName: providerConfig.displayName,
+        baseURL: providerConfig.baseURL,
+        models: models.length,
+      },
       patches: patches.map((patch) => ({ path: patch.path, action: 'update' })),
     };
   }
@@ -449,6 +456,39 @@ function applyDsh(options) {
   };
 }
 
+function removeDshProvider(home, profiles = [], { dryRun = false, backup = true } = {}) {
+  if (!home) throw new Error('Не задан DSH_HOME.');
+  const normalizedProfiles = normalizeProfiles(profiles);
+  const files = [
+    path.join(home, 'cordis.patch.yml'),
+    ...normalizedProfiles.map((profile) => profile.patchPath),
+  ];
+  const patches = [];
+
+  for (const file of [...new Set(files)]) {
+    const text = readFileIfExists(file);
+    if (text == null) continue;
+    const doc = parseYamlDocument(text, file);
+    if (!isSeq(doc.contents)) continue;
+    let changed = false;
+    for (const item of doc.contents.items) {
+      if (!isMap(item) || String(item.get('id')) !== ENTRY_ID) continue;
+      const config = item.get('config');
+      const providers = isMap(config) ? config.get('providers') : undefined;
+      if (isMap(providers) && providers.has(PROVIDER_ID)) {
+        providers.delete(PROVIDER_ID);
+        changed = true;
+      }
+    }
+    if (!changed) continue;
+    const next = `${doc.toString({ lineWidth: 0 }).trimEnd()}\n`;
+    if (!dryRun) writeFileWithBackup(file, next, { backup });
+    patches.push({ path: file, action: 'remove' });
+  }
+
+  return { dryRun, patches };
+}
+
 module.exports = {
   CREDENTIAL_REF,
   ENTRY_ID,
@@ -465,5 +505,6 @@ module.exports = {
   readExistingDshModelIds,
   getDshApiKey,
   mergeCredentialsText,
+  removeDshProvider,
   applyDsh,
 };

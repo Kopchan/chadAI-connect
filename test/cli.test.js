@@ -15,6 +15,8 @@ test('parses --base-url and -v/--version', () => {
   assert.equal(parseArgs(['--version']).version, true);
 
   assert.throws(() => parseArgs(['--endpoint', 'https://x']), /Неизвестный аргумент/);
+  assert.throws(() => parseArgs(['--base-url', 'not a url']), /Некорректный base URL/);
+  assert.throws(() => parseArgs(['--base-url', 'ftp://x/v1']), /http:\/\/ или https:\/\//);
 });
 
 test('distinguishes an explicit empty token from no token', () => {

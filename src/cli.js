@@ -17,6 +17,7 @@ const {
   getOpenCodeChadaiModelIds,
   hasOpenCodeChadai,
   getOpenCodeChadaiApiKey,
+  removeOpenCodeChadai,
   mergeOpenCodeConfig,
   writeOpenCodeConfig,
 } = require('./opencode');
@@ -24,6 +25,7 @@ const {
   applyDsh,
   readExistingDshModelIds,
   getDshApiKey,
+  removeDshProvider,
 } = require('./dsh');
 const {
   runProgramSelect,
@@ -53,6 +55,7 @@ const HELP = `chadAI Connect ${pkg.version}
   --programs <list>      Harness через запятую: opencode,dsh (по умолчанию — выбор в TUI)
   --base-url <url>       Base URL API (по умолчанию ${DEFAULT_ENDPOINT})
   --dry-run              Показать план изменений, ничего не записывать
+  --uninstall            Удалить провайдера chad AI из конфигов
   --no-backup            Не создавать резервные копии .bak
   -h, --help             Показать справку
   -v, --version          Показать версию
@@ -78,6 +81,21 @@ API ключ:
   q/esc     выход
 `;
 
+function parseBaseUrl(value) {
+  const trimmed = String(value || '').trim().replace(/\/+$/, '');
+  if (!trimmed) throw new Error('Для --base-url требуется значение.');
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`Некорректный base URL: ${value}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Base URL должен начинаться с http:// или https://: ${value}`);
+  }
+  return trimmed;
+}
+
 function parseArgs(argv) {
   const result = {
     token: '',
@@ -86,6 +104,7 @@ function parseArgs(argv) {
     programs: null,
     baseUrl: DEFAULT_ENDPOINT,
     dryRun: false,
+    uninstall: false,
     backup: true,
     help: false,
     version: false,
@@ -107,6 +126,8 @@ function parseArgs(argv) {
       result.version = true;
     } else if (arg === '--dry-run') {
       result.dryRun = true;
+    } else if (arg === '--uninstall') {
+      result.uninstall = true;
     } else if (arg === '--no-backup') {
       result.backup = false;
     } else if (arg === '-t' || arg === '--token') {
@@ -138,10 +159,10 @@ function parseArgs(argv) {
     } else if (arg === '--base-url') {
       const value = argv[i + 1];
       if (!value || value.startsWith('-')) throw new Error('Для --base-url требуется значение.');
-      result.baseUrl = value;
+      result.baseUrl = parseBaseUrl(value);
       i += 1;
     } else if (arg.startsWith('--base-url=')) {
-      result.baseUrl = arg.slice('--base-url='.length);
+      result.baseUrl = parseBaseUrl(arg.slice('--base-url='.length));
     } else {
       throw new Error(`Неизвестный аргумент: ${arg}. Используйте --help.`);
     }
@@ -359,13 +380,33 @@ function printSummary(results, errors, options) {
       console.log(`${style.green('●')} ${style.bold('OpenCode')} ${style.dim(`(${result.kindVersion})`)}`);
       console.log(`  конфиг: ${displayPath(result.path)}`);
       if (result.backupPath) console.log(`  резервная копия: ${displayPath(result.backupPath)}`);
+      if (dryRun) {
+        console.log('  provider: chadai');
+        if (result.baseUrl) console.log(`  baseURL: ${result.baseUrl}`);
+        const ids = result.modelIds || [];
+        const preview = ids.slice(0, 6).join(', ');
+        const more = ids.length > 6 ? ` … +${ids.length - 6}` : '';
+        console.log(`  models: ${result.models}${preview ? ` (${preview}${more})` : ''}`);
+      }
       if (result.jsonc) {
         console.log(`  ${style.yellow('!')} JSONC прочитан, но записан как обычный JSON: комментарии не сохраняются.`);
       }
       if (dryRun) console.log(style.dim('  изменения не записаны'));
     } else if (result.kind === 'dsh') {
       console.log(`${style.green('●')} ${style.bold('DeepSeek Harness')}`);
-      console.log(`  credentials: ${displayPath(result.credentialsPath)}`);
+      if (dryRun && result.provider) {
+        console.log(`  provider: ${result.provider.id} («${result.provider.displayName}»)`);
+        console.log(`  baseURL: ${result.provider.baseURL}`);
+      }
+      if (dryRun) {
+        const ids = result.modelIds || [];
+        const preview = ids.slice(0, 6).join(', ');
+        const more = ids.length > 6 ? ` … +${ids.length - 6}` : '';
+        console.log(`  models: ${result.models}${preview ? ` (${preview}${more})` : ''}`);
+      }
+      console.log(
+        `  credentials: ${displayPath(result.credentialsPath)}${dryRun && result.credentialsChanged === false ? ' (без изменений)' : ''}`,
+      );
       for (const patch of result.patches) {
         console.log(`  patch: ${displayPath(patch.path)}`);
         if (patch.backupPath) console.log(`    резервная копия: ${displayPath(patch.backupPath)}`);
@@ -447,6 +488,56 @@ async function main() {
 
   if (programs.length === 0) throw new Error('Не выбрано ни одной программы.');
 
+  if (args.uninstall) {
+    const results = [];
+    for (const program of programs) {
+      if (program.id === 'opencode') {
+        const { config } = loadOpenCodeConfig(program.configPath);
+        const outcome = removeOpenCodeChadai(config);
+        if (outcome.changed && !args.dryRun) {
+          writeOpenCodeConfig(program.configPath, config, { backup: args.backup });
+        }
+        results.push({
+          kind: 'opencode',
+          path: program.configPath,
+          kindVersion: outcome.kind,
+          changed: outcome.changed,
+        });
+      } else if (program.id === 'dsh') {
+        const result = removeDshProvider(program.home, program.profiles, {
+          dryRun: args.dryRun,
+          backup: args.backup,
+        });
+        results.push({
+          kind: 'dsh',
+          patches: result.patches,
+          changed: result.patches.length > 0,
+        });
+      }
+    }
+
+    console.log('');
+    console.log(style.bold(args.dryRun ? 'План удаления (dry-run)' : 'Готово'));
+    for (const result of results) {
+      if (result.kind === 'opencode') {
+        console.log(`${style.green('●')} ${style.bold('OpenCode')} ${style.dim(`(${result.kindVersion})`)}`);
+        console.log(`  конфиг: ${displayPath(result.path)}`);
+        console.log(`  провайдер chadai: ${result.changed ? (args.dryRun ? 'будет удалён' : 'удалён') : 'не найден'}`);
+      } else {
+        console.log(`${style.green('●')} ${style.bold('DeepSeek Harness')}`);
+        if (result.patches.length === 0) {
+          console.log('  провайдер chadai: не найден');
+        } else {
+          for (const patch of result.patches) {
+            console.log(`  patch: ${displayPath(patch.path)}`);
+          }
+        }
+      }
+    }
+    if (args.dryRun) console.log(style.dim('  изменения не записаны'));
+    return;
+  }
+
   const resolved = await resolveToken(args, programs, detected);
   if (resolved.cancelled) {
     console.log(style.dim('Отменено.'));
@@ -518,6 +609,7 @@ async function main() {
   }
 
   const results = [];
+  const modelIds = selectedModels.map((model) => model.id);
   for (const plan of plans) {
     if (plan.kind === 'opencode') {
       if (args.dryRun) {
@@ -525,6 +617,8 @@ async function main() {
           kind: 'opencode',
           path: plan.program.configPath,
           models: selectedModels.length,
+          modelIds,
+          baseUrl: args.baseUrl,
           kindVersion: plan.kindVersion,
           jsonc: plan.jsonc,
         });
@@ -547,6 +641,8 @@ async function main() {
           kind: 'dsh',
           ...plan.dshPlan,
           models: selectedModels.length,
+          modelIds,
+          baseUrl: args.baseUrl,
         });
       } else {
         const result = applyDsh({
