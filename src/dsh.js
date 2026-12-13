@@ -482,11 +482,97 @@ function removeDshProvider(home, profiles = [], { dryRun = false, backup = true 
     }
     if (!changed) continue;
     const next = `${doc.toString({ lineWidth: 0 }).trimEnd()}\n`;
-    if (!dryRun) writeFileWithBackup(file, next, { backup });
+    if (!dryRun) writeFileWithBackup(file, next, { backup, kind: 'uninstall' });
     patches.push({ path: file, action: 'remove' });
   }
 
   return { dryRun, patches };
+}
+
+function hasDshSetupPlugin(home, profiles = []) {
+  const normalizedProfiles = normalizeProfiles(profiles);
+  for (const profile of normalizedProfiles) {
+    const packagePath = path.join(profile.dir, 'package.json');
+    const text = readFileIfExists(packagePath);
+    if (text != null) {
+      try {
+        const pkg = JSON.parse(text);
+        const deps = pkg && pkg.dependencies ? pkg.dependencies : {};
+        const bundles = pkg && pkg.dsh && pkg.dsh.profile && Array.isArray(pkg.dsh.profile.bundles)
+          ? pkg.dsh.profile.bundles
+          : [];
+        if (deps['dsh-chadai'] || bundles.includes('dsh-chadai')) return true;
+      } catch {
+        // ignore broken profile manifests here
+      }
+    }
+    const patchText = readFileIfExists(profile.patchPath);
+    if (patchText && /(^|\n)\s*-\s*id:\s*chadai\b/.test(patchText)) return true;
+  }
+  const homePatch = path.join(home, 'cordis.patch.yml');
+  const homeText = readFileIfExists(homePatch);
+  return Boolean(homeText && /(^|\n)\s*-\s*id:\s*chadai\b/.test(homeText));
+}
+
+function removeDshSetupPlugin(home, profiles = [], { backup = true } = {}) {
+  const normalizedProfiles = normalizeProfiles(profiles);
+  const messages = [];
+
+  for (const profile of normalizedProfiles) {
+    const packagePath = path.join(profile.dir, 'package.json');
+    const text = readFileIfExists(packagePath);
+    if (text != null) {
+      try {
+        const pkg = JSON.parse(text);
+        let changed = false;
+        if (pkg.dependencies && pkg.dependencies['dsh-chadai']) {
+          delete pkg.dependencies['dsh-chadai'];
+          changed = true;
+        }
+        if (pkg.dsh && pkg.dsh.profile && Array.isArray(pkg.dsh.profile.bundles)) {
+          const next = pkg.dsh.profile.bundles.filter((bundle) => bundle !== 'dsh-chadai');
+          if (next.length !== pkg.dsh.profile.bundles.length) {
+            pkg.dsh.profile.bundles = next;
+            changed = true;
+          }
+        }
+        if (changed) {
+          writeFileWithBackup(packagePath, `${JSON.stringify(pkg, null, 2)}\n`, { backup });
+          messages.push(`Плагин удалён из ${packagePath}`);
+        }
+      } catch {
+        // ignore broken manifest
+      }
+    }
+  }
+
+  const patchFiles = [
+    path.join(home, 'cordis.patch.yml'),
+    ...normalizedProfiles.map((profile) => profile.patchPath),
+  ];
+  for (const file of [...new Set(patchFiles)]) {
+    const text = readFileIfExists(file);
+    if (text == null) continue;
+    try {
+      const doc = parseYamlDocument(text, file);
+      if (!isSeq(doc.contents)) continue;
+      let changed = false;
+      for (let index = doc.contents.items.length - 1; index >= 0; index -= 1) {
+        const item = doc.contents.items[index];
+        if (isMap(item) && String(item.get('id')) === 'chadai') {
+          doc.contents.items.splice(index, 1);
+          changed = true;
+        }
+      }
+      if (!changed) continue;
+      writeFileWithBackup(file, `${doc.toString({ lineWidth: 0 }).trimEnd()}\n`, { backup });
+      messages.push(`Удалён блок chadai из ${file}`);
+    } catch {
+      // ignore broken patch
+    }
+  }
+
+  return messages;
 }
 
 module.exports = {
@@ -506,5 +592,7 @@ module.exports = {
   getDshApiKey,
   mergeCredentialsText,
   removeDshProvider,
+  hasDshSetupPlugin,
+  removeDshSetupPlugin,
   applyDsh,
 };

@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const readline = require('node:readline/promises');
 const {
   detectHarnesses,
 } = require('./detect');
@@ -17,6 +18,8 @@ const {
   getOpenCodeChadaiModelIds,
   hasOpenCodeChadai,
   getOpenCodeChadaiApiKey,
+  hasOpenCodeSetupPlugin,
+  removeOpenCodeSetupPlugin,
   removeOpenCodeChadai,
   mergeOpenCodeConfig,
   writeOpenCodeConfig,
@@ -26,6 +29,8 @@ const {
   readExistingDshModelIds,
   getDshApiKey,
   removeDshProvider,
+  hasDshSetupPlugin,
+  removeDshSetupPlugin,
 } = require('./dsh');
 const {
   runProgramSelect,
@@ -56,7 +61,7 @@ const HELP = `chadAI Connect ${pkg.version}
   --base-url <url>       Base URL API (по умолчанию ${DEFAULT_ENDPOINT})
   --dry-run              Показать план изменений, ничего не записывать
   --uninstall            Удалить провайдера chad AI из конфигов
-  --no-backup            Не создавать резервные копии .bak
+  --no-backup            Не создавать резервные копии
   -h, --help             Показать справку
   -v, --version          Показать версию
 
@@ -67,7 +72,6 @@ API ключ:
 
 Переменные окружения:
   CHADAI_API_KEY         API ключ, если не передан через --token
-  CHAD_TOKEN             Альтернативное имя переменной с API ключом
   DSH_HOME               Каталог DeepSeek Harness (по умолчанию ~/.dsh)
   OPENCODE_CONFIG        Путь к opencode.json
 
@@ -112,9 +116,6 @@ function parseArgs(argv) {
 
   if (process.env.CHADAI_API_KEY) {
     result.token = process.env.CHADAI_API_KEY;
-    result.tokenSource = 'env';
-  } else if (process.env.CHAD_TOKEN) {
-    result.token = process.env.CHAD_TOKEN;
     result.tokenSource = 'env';
   }
 
@@ -446,6 +447,61 @@ function printHelp() {
   console.log(HELP.trimEnd());
 }
 
+async function resolvePluginConflicts(programs, args) {
+  const kept = [];
+  for (const program of programs) {
+    const label = program.id === 'opencode' ? 'OpenCode' : 'DeepSeek Harness';
+    let installed = false;
+    let openCodeConfig = null;
+    if (program.id === 'opencode') {
+      openCodeConfig = loadOpenCodeConfig(program.configPath).config;
+      installed = hasOpenCodeSetupPlugin(openCodeConfig);
+    } else {
+      installed = hasDshSetupPlugin(program.home, program.profiles);
+    }
+
+    if (!installed) {
+      kept.push(program);
+      continue;
+    }
+
+    if (args.dryRun) {
+      console.log(style.yellow(`${label}: найден плагин chadAI Setup; при обычном запуске будет предложено его удаление.`));
+      kept.push(program);
+      continue;
+    }
+
+    if (!isInteractive()) {
+      console.log(style.yellow(`${label}: найден плагин chadAI Setup; пропускаю, чтобы не дублировать каталог.`));
+      continue;
+    }
+
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    let answer = 'y';
+    try {
+      answer = (await rl.question(
+        `${label}: найден плагин chadAI Setup. Удалить его и продолжить со статическим конфигом? [Y/n] `,
+      )).trim().toLowerCase();
+    } finally {
+      rl.close();
+    }
+
+    if (answer === '' || ['y', 'yes', 'д', 'да'].includes(answer)) {
+      if (program.id === 'opencode') {
+        if (removeOpenCodeSetupPlugin(openCodeConfig)) {
+          writeOpenCodeConfig(program.configPath, openCodeConfig, { backup: args.backup });
+        }
+      } else {
+        removeDshSetupPlugin(program.home, program.profiles, { backup: args.backup });
+      }
+      kept.push(program);
+    } else {
+      console.log(style.dim(`${label}: пропущено, плагин оставлен.`));
+    }
+  }
+  return kept;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
@@ -495,7 +551,7 @@ async function main() {
         const { config } = loadOpenCodeConfig(program.configPath);
         const outcome = removeOpenCodeChadai(config);
         if (outcome.changed && !args.dryRun) {
-          writeOpenCodeConfig(program.configPath, config, { backup: args.backup });
+          writeOpenCodeConfig(program.configPath, config, { backup: args.backup, kind: 'uninstall' });
         }
         results.push({
           kind: 'opencode',
@@ -535,6 +591,12 @@ async function main() {
       }
     }
     if (args.dryRun) console.log(style.dim('  изменения не записаны'));
+    return;
+  }
+
+  programs = await resolvePluginConflicts(programs, args);
+  if (programs.length === 0) {
+    console.log(style.dim('Не осталось программ для настройки.'));
     return;
   }
 

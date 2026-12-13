@@ -21,9 +21,7 @@ test('parses --base-url and -v/--version', () => {
 
 test('distinguishes an explicit empty token from no token', () => {
   const savedKey = process.env.CHADAI_API_KEY;
-  const savedToken = process.env.CHAD_TOKEN;
   delete process.env.CHADAI_API_KEY;
-  delete process.env.CHAD_TOKEN;
 
   try {
     const longEmpty = parseArgs(['--token=']);
@@ -69,7 +67,5 @@ test('distinguishes an explicit empty token from no token', () => {
   } finally {
     if (savedKey === undefined) delete process.env.CHADAI_API_KEY;
     else process.env.CHADAI_API_KEY = savedKey;
-    if (savedToken === undefined) delete process.env.CHAD_TOKEN;
-    else process.env.CHAD_TOKEN = savedToken;
   }
 });

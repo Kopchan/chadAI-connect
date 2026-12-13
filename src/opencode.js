@@ -175,13 +175,13 @@ function mergeOpenCodeConfig(config, options) {
   return { config: next, kind, provider };
 }
 
-function writeOpenCodeConfig(configPath, config, { backup = true } = {}) {
+function writeOpenCodeConfig(configPath, config, { backup = true, kind = 'install' } = {}) {
   const text = stringifyOpenCodeConfig(config);
   const existing = readFileIfExists(configPath);
   if (existing === text) {
     return { path: configPath, backupPath: null, unchanged: true };
   }
-  const result = writeFileWithBackup(configPath, text, { backup });
+  const result = writeFileWithBackup(configPath, text, { backup, kind });
   return { path: configPath, backupPath: result.backupPath, unchanged: false };
 }
 
@@ -195,6 +195,33 @@ function removeOpenCodeChadai(config) {
   return { changed: true, kind };
 }
 
+function hasOpenCodeSetupPlugin(config) {
+  const lists = [config.plugin, config.plugins];
+  return lists.some((list) => Array.isArray(list) && list.some((entry) => (
+    entry === 'opencode-chadai' ||
+    (Array.isArray(entry) && entry[0] === 'opencode-chadai') ||
+    (entry && typeof entry === 'object' && entry.package === 'opencode-chadai')
+  )));
+}
+
+function removeOpenCodeSetupPlugin(config) {
+  let changed = false;
+  for (const key of ['plugin', 'plugins']) {
+    const list = config[key];
+    if (!Array.isArray(list)) continue;
+    const next = list.filter((entry) => !(
+      entry === 'opencode-chadai' ||
+      (Array.isArray(entry) && entry[0] === 'opencode-chadai') ||
+      (entry && typeof entry === 'object' && entry.package === 'opencode-chadai')
+    ));
+    if (next.length !== list.length) {
+      config[key] = next;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 module.exports = {
   OPENCODE_SCHEMA,
   OPENAI_COMPATIBLE_PACKAGE,
@@ -204,6 +231,8 @@ module.exports = {
   getOpenCodeChadaiModelIds,
   hasOpenCodeChadai,
   getOpenCodeChadaiApiKey,
+  hasOpenCodeSetupPlugin,
+  removeOpenCodeSetupPlugin,
   removeOpenCodeChadai,
   mergeOpenCodeConfig,
   stringifyOpenCodeConfig,

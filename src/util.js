@@ -101,11 +101,12 @@ function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-function writeFileWithBackup(file, content, { backup = true } = {}) {
+function writeFileWithBackup(file, content, { backup = true, kind = 'install' } = {}) {
   ensureDir(path.dirname(file));
   let backupPath = null;
   if (backup && fileExists(file)) {
-    backupPath = `${file}.bak`;
+    const suffix = kind === 'uninstall' ? 'before-chadai-uninstall' : 'before-chadai';
+    backupPath = `${file}.${suffix}.bak`;
     fs.copyFileSync(file, backupPath);
   }
   fs.writeFileSync(file, content, 'utf8');
